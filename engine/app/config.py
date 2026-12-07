@@ -62,6 +62,8 @@ def load_config(env: Optional[Mapping[str, str]] = None) -> Dict[str, Any]:
         "SQLALCHEMY_TRACK_MODIFICATIONS": False,
         "REDIS_HOST": env.get("REDIS_HOST", "localhost"),
         "REDIS_PORT": _int(env, "REDIS_PORT", 6379),
+        # Opciona lozinka Redis-a; prazna vrednost znaci da Redis nema lozinku (lokalni razvoj).
+        "REDIS_PASSWORD": env.get("REDIS_PASSWORD") or None,
         "CLIENT_URL": env.get("CLIENT_URL", "http://localhost:5173"),
         # Najveca dozvoljena slika. Flask odbija vece zahteve (413) pre citanja tela; 1 MB je rezerva za multipart omot.
         "MAX_IMAGE_BYTES": max_image_bytes,

@@ -12,6 +12,7 @@ def init_redis(app: Flask) -> None:
     app.extensions[_EXTENSION_KEY] = redis.Redis(
         host=app.config["REDIS_HOST"],
         port=app.config["REDIS_PORT"],
+        password=app.config["REDIS_PASSWORD"],
         decode_responses=True,
         socket_connect_timeout=2,
         socket_timeout=2,

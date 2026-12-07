@@ -71,6 +71,7 @@ docker compose up --build
   (osim ako su zadati `DOCKER_DB_HOST`/`DOCKER_REDIS_HOST`).
   Portovi se menjaju preko `ENGINE_PORT` i `CLIENT_PORT` (ako se promene, uskladiti `CLIENT_URL`,
   `VITE_API_URL` i `VITE_WS_URL`). `DB_PORT` i `REDIS_PORT` su portovi na kojima baza i Redis slusaju u kontejneru.
+  Opciona `REDIS_PASSWORD` stavlja lozinku na Redis (i u kontejneru i u engine-u); prazna znaci bez lozinke.
 - `VITE_API_URL` i `VITE_WS_URL` se ugradjuju u client pri build-u, pa posle izmene treba
   `docker compose up --build`.
 - Baza nije izlozena na host; za pristup: `docker compose exec db psql -p <DB_PORT> -U <DB_USER> <DB_NAME>`.

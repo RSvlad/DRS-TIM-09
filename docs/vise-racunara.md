@@ -18,6 +18,7 @@ Primer: podaci na `192.168.0.10`, engine na `192.168.0.11`, client na `192.168.0
    | `DOCKER_DB_HOST` | `192.168.0.10` | gde engine trazi bazu |
    | `DOCKER_REDIS_HOST` | `192.168.0.10` | gde engine trazi Redis |
    | `DB_PORT`, `REDIS_PORT` | npr. `5432`, `6379` | port na kom baza/Redis slusaju (isti na serveru i kod engine-a) |
+   | `REDIS_PASSWORD` | npr. dugacak nasumican niz | lozinka Redis-a; mora biti ista na racunaru sa podacima i na engine-u |
    | `CLIENT_URL` | `http://192.168.0.12:5173` | origin klijenta; jedino on je dozvoljen u CORS-u engine-a |
    | `VITE_API_URL` | `http://192.168.0.11:5000` | adresa engine-a kako je vidi pregledac |
    | `VITE_WS_URL` | `http://192.168.0.11:5000` | adresa za WebSocket (isti engine) |
@@ -54,8 +55,10 @@ Aplikacija je na `http://192.168.0.12:5173`.
 
 - Otvoriti ulazne portove u firewall-u: na racunaru sa podacima `DB_PORT` i `REDIS_PORT` (samo za engine), na
   engine-u `ENGINE_PORT`, na klijentu `CLIENT_PORT`.
-- Redis nema lozinku. Racunar sa podacima treba da bude u poverljivoj mrezi, a port Redis-a dostupan samo
-  racunaru sa engine-om.
+- Podesiti `REDIS_PASSWORD` u `.env` (isto na racunaru sa podacima i na engine-u): Redis tada odbija veze bez
+  lozinke. Posle dodavanja lozinke ponovo pokrenuti Redis (`up -d --force-recreate redis`); podaci u volume-u ostaju.
+  Port Redis-a i dalje treba ograniciti firewall-om na racunar sa engine-om, a racunar sa podacima drzati u
+  poverljivoj mrezi (veza nije sifrovana).
 
 ## 4. Provera
 
@@ -68,6 +71,8 @@ Aplikacija je na `http://192.168.0.12:5173`.
 
 - **Engine ostaje u restartu:** proveriti da racunar sa podacima odgovara na `DB_PORT` i `REDIS_PORT`
   (firewall, ispravan `DOCKER_DB_HOST`/`DOCKER_REDIS_HOST`).
+- **`/health` javlja `"redis":"unavailable"` iako Redis radi:** `REDIS_PASSWORD` na engine-u mora biti isti kao na
+  racunaru sa podacima (posle promene ponovo pokrenuti i Redis i engine).
 - **Pregledac javlja CORS gresku:** `CLIENT_URL` na engine-u mora tacno da odgovara adresi iz pregledaca
   (sema, adresa i port); posle promene ponovo pokrenuti engine.
 - **Klijent salje zahteve na staru adresu:** `VITE_API_URL` se ugradjuje pri build-u; pokrenuti klijent sa `--build`.
