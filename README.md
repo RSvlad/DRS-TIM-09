@@ -76,6 +76,7 @@ docker compose up --build
   `docker compose up --build`.
 - Baza nije izlozena na host; za pristup: `docker compose exec db psql -p <DB_PORT> -U <DB_USER> <DB_NAME>`.
 - Podela na vise racunara (podaci / engine / client): [docs/vise-racunara.md](docs/vise-racunara.md).
+- Test podaci i nalozi (`docker compose exec engine flask --app wsgi seed`): [docs/test-nalozi.md](docs/test-nalozi.md).
 
 Ovaj odeljak se dopunjuje kako zadaci budu zavrseni.
 

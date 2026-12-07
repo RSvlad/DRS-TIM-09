@@ -29,4 +29,7 @@ def create_app() -> Flask:
 
     register_error_handlers(app)
     register_blueprints(app)
+
+    from .seed import register_seed_command
+    register_seed_command(app)
     return app
