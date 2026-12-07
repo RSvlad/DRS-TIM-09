@@ -1,0 +1,34 @@
+import { Route, Routes } from "react-router-dom";
+import Layout from "./components/Layout";
+import ProtectedRoute from "./components/ProtectedRoute";
+import { ROLES } from "./services/config";
+import HomePage from "./pages/HomePage";
+import PlaceholderPage from "./pages/PlaceholderPage";
+import ForbiddenPage from "./pages/ForbiddenPage";
+import NotFoundPage from "./pages/NotFoundPage";
+
+// Novu stranicu dodati ovde. Placeholder-e zamenjuju zadaci navedeni u svakom redu.
+export default function App() {
+  return (
+    <Routes>
+      <Route element={<Layout />}>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/login" element={<PlaceholderPage title="Prijava" issue={4} />} />
+        <Route path="/register" element={<PlaceholderPage title="Registracija" issue={3} />} />
+
+        {/* Samo prijavljeni korisnici */}
+        <Route element={<ProtectedRoute />}>
+          <Route path="/profil" element={<PlaceholderPage title="Profil" issue={13} />} />
+        </Route>
+
+        {/* Samo administrator */}
+        <Route element={<ProtectedRoute roles={[ROLES.ADMINISTRATOR]} />}>
+          <Route path="/admin" element={<PlaceholderPage title="Administracija" issue={15} />} />
+        </Route>
+
+        <Route path="/zabranjeno" element={<ForbiddenPage />} />
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
+    </Routes>
+  );
+}
