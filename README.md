@@ -56,13 +56,25 @@ npm install
 npm run dev
 ```
 
-Ceo sistem jednom komandom (nakon sto je zadatak #8 zavrsen):
+Ceo sistem jednom komandom (client, engine, PostgreSQL i Redis, svaki u svom kontejneru):
 
 ```
+cp .env.example .env        # jednom; popuniti SECRET_KEY, JWT_SECRET_KEY i DB_PASSWORD
 docker compose up --build
 ```
 
-Ovaj odeljak se dopunjuje kako zadaci #2, #6 i #8 budu zavrseni.
+- Client: http://localhost:5173, engine: http://localhost:5000 (provera: `GET /health`).
+- Engine pri svakom startu sam pokrece migracije (`flask db upgrade`).
+- Podaci (baza, a time i slike) i Redis cuvaju se u Docker volume-ima `db_data` i `redis_data` i
+  prezive `docker compose down`. Potpuno brisanje podataka: `docker compose down -v`.
+- Isti `.env` radi za lokalni razvoj i za Docker; compose sam postavlja `DB_HOST=db` i `REDIS_HOST=redis`.
+  Portovi se menjaju preko `ENGINE_PORT` i `CLIENT_PORT` (ako se promene, uskladiti `CLIENT_URL`,
+  `VITE_API_URL` i `VITE_WS_URL`).
+- `VITE_API_URL` i `VITE_WS_URL` se ugradjuju u client pri build-u, pa posle izmene treba
+  `docker compose up --build`.
+- Baza nije izlozena na host; za pristup: `docker compose exec db psql -U <DB_USER> <DB_NAME>`.
+
+Ovaj odeljak se dopunjuje kako zadaci budu zavrseni.
 
 ## Saradnja
 

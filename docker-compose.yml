@@ -1,0 +1,99 @@
+# Ceo sistem: client, engine, database (PostgreSQL) i redis. Pokretanje: docker compose up --build
+# Konfiguracija dolazi iskljucivo iz environment promenljivih (fajl .env u korenu, vidi .env.example).
+# DB_HOST i REDIS_HOST se ovde prepisuju na imena servisa; ostalo se uzima iz .env.
+
+name: ribolov
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:?DB_NAME nije podesen u .env}
+      POSTGRES_USER: ${DB_USER:?DB_USER nije podesen u .env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD nije podesen u .env}
+    volumes:
+      # Slike se cuvaju u bazi (tabela images), pa ovaj volume cuva i podatke i slike.
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    # Trajno cuvanje, da crna lista tokena i brojaci neuspesnih prijava prezive restart.
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  engine:
+    build:
+      context: .
+      dockerfile: docker/engine.Dockerfile
+    restart: unless-stopped
+    environment:
+      ENGINE_HOST: 0.0.0.0
+      ENGINE_PORT: ${ENGINE_PORT:-5000}
+      SECRET_KEY: ${SECRET_KEY:?SECRET_KEY nije podesen u .env}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?JWT_SECRET_KEY nije podesen u .env}
+      JWT_EXPIRES_MINUTES: ${JWT_EXPIRES_MINUTES:-60}
+      CLIENT_URL: ${CLIENT_URL:-http://localhost:5173}
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      MAX_IMAGE_MB: ${MAX_IMAGE_MB:-5}
+    ports:
+      - "${ENGINE_PORT:-5000}:${ENGINE_PORT:-5000}"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      # GET /health vraca 503 ako baza ili Redis nisu dostupni; urlopen tada baca gresku.
+      test: ["CMD", "python", "-c", "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:%s/health' % os.environ.get('ENGINE_PORT', '5000'), timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+
+  client:
+    build:
+      context: .
+      dockerfile: docker/client.Dockerfile
+      args:
+        # Adresa engine-a kako je vidi pregledac; ugradjuje se pri build-u.
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:5000}
+        VITE_WS_URL: ${VITE_WS_URL:-}
+    restart: unless-stopped
+    ports:
+      - "${CLIENT_PORT:-5173}:80"
+    depends_on:
+      engine:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  db_data:
+  redis_data:
