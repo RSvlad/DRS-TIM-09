@@ -67,12 +67,14 @@ docker compose up --build
 - Engine pri svakom startu sam pokrece migracije (`flask db upgrade`).
 - Podaci (baza, a time i slike) i Redis cuvaju se u Docker volume-ima `db_data` i `redis_data` i
   prezive `docker compose down`. Potpuno brisanje podataka: `docker compose down -v`.
-- Isti `.env` radi za lokalni razvoj i za Docker; compose sam postavlja `DB_HOST=db` i `REDIS_HOST=redis`.
+- Isti `.env` radi za lokalni razvoj i za Docker; compose sam postavlja `DB_HOST=db` i `REDIS_HOST=redis`
+  (osim ako su zadati `DOCKER_DB_HOST`/`DOCKER_REDIS_HOST`).
   Portovi se menjaju preko `ENGINE_PORT` i `CLIENT_PORT` (ako se promene, uskladiti `CLIENT_URL`,
-  `VITE_API_URL` i `VITE_WS_URL`).
+  `VITE_API_URL` i `VITE_WS_URL`). `DB_PORT` i `REDIS_PORT` su portovi na kojima baza i Redis slusaju u kontejneru.
 - `VITE_API_URL` i `VITE_WS_URL` se ugradjuju u client pri build-u, pa posle izmene treba
   `docker compose up --build`.
-- Baza nije izlozena na host; za pristup: `docker compose exec db psql -U <DB_USER> <DB_NAME>`.
+- Baza nije izlozena na host; za pristup: `docker compose exec db psql -p <DB_PORT> -U <DB_USER> <DB_NAME>`.
+- Podela na vise racunara (podaci / engine / client): [docs/vise-racunara.md](docs/vise-racunara.md).
 
 Ovaj odeljak se dopunjuje kako zadaci budu zavrseni.
 

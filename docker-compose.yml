@@ -12,11 +12,13 @@ services:
       POSTGRES_DB: ${DB_NAME:?DB_NAME nije podesen u .env}
       POSTGRES_USER: ${DB_USER:?DB_USER nije podesen u .env}
       POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD nije podesen u .env}
+    # Baza slusa na DB_PORT (isti port koristi engine), da vrednost iz .env vazi i kada je baza na drugoj masini.
+    command: ["postgres", "-p", "${DB_PORT:-5432}"]
     volumes:
       # Slike se cuvaju u bazi (tabela images), pa ovaj volume cuva i podatke i slike.
       - db_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB -p ${DB_PORT:-5432}"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -25,11 +27,12 @@ services:
     image: redis:7-alpine
     restart: unless-stopped
     # Trajno cuvanje, da crna lista tokena i brojaci neuspesnih prijava prezive restart.
-    command: ["redis-server", "--appendonly", "yes"]
+    # Redis slusa na REDIS_PORT (isti port koristi engine).
+    command: ["redis-server", "--appendonly", "yes", "--port", "${REDIS_PORT:-6379}"]
     volumes:
       - redis_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD", "redis-cli", "-p", "${REDIS_PORT:-6379}", "ping"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -46,13 +49,14 @@ services:
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:?JWT_SECRET_KEY nije podesen u .env}
       JWT_EXPIRES_MINUTES: ${JWT_EXPIRES_MINUTES:-60}
       CLIENT_URL: ${CLIENT_URL:-http://localhost:5173}
-      DB_HOST: db
-      DB_PORT: 5432
+      # Podrazumevano su baza i Redis kontejneri u ovom compose-u; DOCKER_*_HOST ih usmerava na drugu masinu.
+      DB_HOST: ${DOCKER_DB_HOST:-db}
+      DB_PORT: ${DB_PORT:-5432}
       DB_NAME: ${DB_NAME}
       DB_USER: ${DB_USER}
       DB_PASSWORD: ${DB_PASSWORD}
-      REDIS_HOST: redis
-      REDIS_PORT: 6379
+      REDIS_HOST: ${DOCKER_REDIS_HOST:-redis}
+      REDIS_PORT: ${REDIS_PORT:-6379}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USER: ${SMTP_USER:-}
