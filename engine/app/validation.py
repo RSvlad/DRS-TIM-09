@@ -69,6 +69,26 @@ class Email(String):
         return value
 
 
+class Password(Field):
+    """Lozinka: najmanje 8 karaktera, malo i veliko slovo i cifra. Ne skracuje se (razmaci su deo lozinke)."""
+
+    def __init__(self, required: bool = True, min_length: int = 8, max_length: int = 128) -> None:
+        super().__init__(required)
+        self.min_length = min_length
+        self.max_length = max_length
+
+    def clean(self, value: Any) -> str:
+        if not isinstance(value, str):
+            raise ValueError("Lozinka mora biti tekst.")
+        if len(value) < self.min_length:
+            raise ValueError("Lozinka mora imati najmanje {} karaktera.".format(self.min_length))
+        if len(value) > self.max_length:
+            raise ValueError("Lozinka moze imati najvise {} karaktera.".format(self.max_length))
+        if not (re.search(r"[a-z]", value) and re.search(r"[A-Z]", value) and re.search(r"\d", value)):
+            raise ValueError("Lozinka mora sadrzati malo slovo, veliko slovo i cifru.")
+        return value
+
+
 class Integer(Field):
     def __init__(self, required: bool = True, min_value: int = None, max_value: int = None) -> None:
         super().__init__(required)
