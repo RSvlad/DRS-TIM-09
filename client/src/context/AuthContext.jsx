@@ -1,5 +1,5 @@
 import { createContext, useCallback, useEffect, useMemo, useState } from "react";
-import { setUnauthorizedHandler } from "../services/api";
+import api, { setUnauthorizedHandler } from "../services/api";
 import { clearSession, getStoredUser, getToken, saveSession } from "../services/tokenStore";
 import { connectSocket, disconnectSocket } from "../services/socket";
 import { useToast } from "../hooks/useToast";
@@ -18,12 +18,28 @@ export function AuthProvider({ children }) {
     setUser(newUser);
   }, []);
 
-  /** Lokalna odjava. Crna lista tokena na serveru (#5) dodaje se u logout poziv kada engine bude imao tu rutu. */
-  const logout = useCallback(() => {
+  /** Brise sesiju samo na klijentu (koristi se i kad server vec smatra sesiju isteklom). */
+  const clearLocalSession = useCallback(() => {
     clearSession();
     setToken(null);
     setUser(null);
   }, []);
+
+  /**
+   * Odjava: server stavlja token na crnu listu (#5), pa se stanje na klijentu cisti uvek, i kad server ne odgovori.
+   * 401 znaci da token vec ne vazi, pa nema sta da se opoziva i nema poruke.
+   */
+  const logout = useCallback(async () => {
+    try {
+      await api.post("/auth/logout", null, { skipSessionExpired: true });
+    } catch (err) {
+      if (err.status !== 401) {
+        toast.error("Odjavljeni ste na ovom uredjaju, ali server nije potvrdio odjavu.");
+      }
+    } finally {
+      clearLocalSession();
+    }
+  }, [clearLocalSession, toast]);
 
   /** Azurira prikazane podatke korisnika (npr. nakon izmene profila). */
   const updateUser = useCallback((changes) => {
@@ -43,10 +59,10 @@ export function AuthProvider({ children }) {
   // Istekla sesija (401 uz token) odjavljuje korisnika; zasticene rute ga vode na prijavu.
   useEffect(() => {
     setUnauthorizedHandler(() => {
-      logout();
+      clearLocalSession();
       toast.error("Sesija je istekla. Prijavite se ponovo.");
     });
-  }, [logout, toast]);
+  }, [clearLocalSession, toast]);
 
   const value = useMemo(
     () => ({

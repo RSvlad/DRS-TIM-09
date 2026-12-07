@@ -7,6 +7,7 @@ from flask_jwt_extended import create_access_token
 from ...errors import error_response
 from ...extensions import jwt
 from ...models.user import User
+from . import token_blocklist
 
 NOT_LOGGED_IN = "Morate biti prijavljeni."
 SESSION_EXPIRED = "Sesija je istekla. Prijavite se ponovo."
@@ -30,3 +31,13 @@ def _invalid_token(reason: str):
 @jwt.expired_token_loader
 def _expired_token(jwt_header, jwt_payload):
     return error_response(401, "token_expired", SESSION_EXPIRED)
+
+
+@jwt.token_in_blocklist_loader
+def _is_revoked(jwt_header, jwt_payload) -> bool:
+    return token_blocklist.is_revoked(jwt_payload["jti"])
+
+
+@jwt.revoked_token_loader
+def _revoked_token(jwt_header, jwt_payload):
+    return error_response(401, "token_revoked", SESSION_EXPIRED)

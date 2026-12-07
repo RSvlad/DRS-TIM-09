@@ -1,4 +1,5 @@
 from flask import jsonify
+from flask_jwt_extended import get_jwt
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -6,7 +7,8 @@ from ...errors import ApiError, ConflictError, UnauthorizedError
 from ...extensions import db
 from ...models.user import Role, User
 from ...validation import Choice, Date, Email, Password, String, validate_request
-from . import bp, login_attempts
+from . import bp, login_attempts, token_blocklist
+from .decorators import login_required
 from .tokens import issue_token
 
 GENDERS = ("muski", "zenski", "drugo")
@@ -100,3 +102,12 @@ def login():
 
     login_attempts.reset(email)
     return jsonify({"token": issue_token(user), "user": _public_user(user)})
+
+
+@bp.post("/logout")
+@login_required
+def logout():
+    """Odjava: token ide na crnu listu do svog isteka, pa vise ne vazi ni na jednom zahtevu. Odgovor 204."""
+    claims = get_jwt()
+    token_blocklist.revoke(claims["jti"], claims["exp"])
+    return "", 204

@@ -46,7 +46,8 @@ api.interceptors.response.use(
     const { status, data } = error.response;
     const body = data && data.error ? data.error : {};
     // 401 uz poslat token = sesija je istekla. 401 bez tokena (npr. pogresna lozinka pri prijavi) je obicna greska.
-    if (status === 401 && error.config.headers.Authorization) {
+    // Zahtev sa `skipSessionExpired` (odjava) sam obradjuje 401, pa nema poruke o isteklom sesiji.
+    if (status === 401 && error.config.headers.Authorization && !error.config.skipSessionExpired) {
       clearSession();
       onUnauthorized();
     }
