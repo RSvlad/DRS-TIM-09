@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+from datetime import timedelta
 from typing import Any, Dict, Mapping, Optional
 
 from sqlalchemy.engine import URL
@@ -53,6 +54,8 @@ def load_config(env: Optional[Mapping[str, str]] = None) -> Dict[str, Any]:
     return {
         "SECRET_KEY": env["SECRET_KEY"],
         "JWT_SECRET_KEY": env["JWT_SECRET_KEY"],
+        # Token traje JWT_EXPIRES_MINUTES; nema refresh tokena, posle isteka korisnik se ponovo prijavljuje.
+        "JWT_ACCESS_TOKEN_EXPIRES": timedelta(minutes=_int(env, "JWT_EXPIRES_MINUTES", 60)),
         "SQLALCHEMY_DATABASE_URI": database_uri.render_as_string(hide_password=False),
         "SQLALCHEMY_TRACK_MODIFICATIONS": False,
         "REDIS_HOST": env.get("REDIS_HOST", "localhost"),

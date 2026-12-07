@@ -3,6 +3,7 @@ import Layout from "./components/Layout";
 import ProtectedRoute from "./components/ProtectedRoute";
 import { ROLES } from "./services/config";
 import HomePage from "./pages/HomePage";
+import LoginPage from "./pages/LoginPage";
 import PlaceholderPage from "./pages/PlaceholderPage";
 import ForbiddenPage from "./pages/ForbiddenPage";
 import NotFoundPage from "./pages/NotFoundPage";
@@ -13,7 +14,7 @@ export default function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route path="/" element={<HomePage />} />
-        <Route path="/login" element={<PlaceholderPage title="Prijava" issue={4} />} />
+        <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<PlaceholderPage title="Registracija" issue={3} />} />
 
         {/* Samo prijavljeni korisnici */}

@@ -6,7 +6,7 @@ from flask_cors import CORS
 
 from .config import load_config
 from .errors import register_error_handlers
-from .extensions import db, migrate
+from .extensions import db, jwt, migrate
 from .modules import register_blueprints
 from .redis_client import init_redis
 
@@ -21,6 +21,7 @@ def create_app() -> Flask:
     db.init_app(app)
     from . import models  # noqa: F401  (registruje modele za migracije)
     migrate.init_app(app, db)
+    jwt.init_app(app)
     init_redis(app)
 
     # CORS samo za origin klijenta.
