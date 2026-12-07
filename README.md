@@ -29,13 +29,19 @@ Popuniti vrednosti u `.env`. Fajl `.env` je u `.gitignore` i ne ulazi u repozito
 
 ## Pokretanje
 
-Engine (nakon sto je zadatak #2 zavrsen):
+Engine (potrebni su PostgreSQL i Redis; podaci za konekciju su u `.env`):
 
 ```
 cd engine
 pipenv install --dev
-pipenv run flask run
+pipenv run flask --app wsgi db upgrade   # kreira tabele
+pipenv run flask --app wsgi run          # http://localhost:5000, provera: GET /health
 ```
+
+Nova tabela: dodati model u `engine/app/models/` (i import u `models/__init__.py`), pa
+`pipenv run flask --app wsgi db migrate -m "opis"` i `db upgrade`. Novi modul: paket u
+`engine/app/modules/<ime>/` i registracija u `modules/__init__.py`. Greske se bacaju kao
+`ApiError` (`app/errors.py`), a ulaz se proverava sa `validate_request` (`app/validation.py`).
 
 Client (nakon sto je zadatak #6 zavrsen):
 

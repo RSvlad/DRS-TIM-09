@@ -1,0 +1,31 @@
+from __future__ import annotations
+
+from dotenv import find_dotenv, load_dotenv
+from flask import Flask
+from flask_cors import CORS
+
+from .config import load_config
+from .errors import register_error_handlers
+from .extensions import db, migrate
+from .modules import register_blueprints
+from .redis_client import init_redis
+
+
+def create_app() -> Flask:
+    # .env je u korenu repozitorijuma; trazi se od radnog foldera nagore.
+    load_dotenv(find_dotenv(usecwd=True))
+
+    app = Flask(__name__)
+    app.config.from_mapping(load_config())
+
+    db.init_app(app)
+    from . import models  # noqa: F401  (registruje modele za migracije)
+    migrate.init_app(app, db)
+    init_redis(app)
+
+    # CORS samo za origin klijenta.
+    CORS(app, origins=[app.config["CLIENT_URL"]])
+
+    register_error_handlers(app)
+    register_blueprints(app)
+    return app
