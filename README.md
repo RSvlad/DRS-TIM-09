@@ -43,6 +43,11 @@ Nova tabela: dodati model u `engine/app/models/` (i import u `models/__init__.py
 `engine/app/modules/<ime>/` i registracija u `modules/__init__.py`. Greske se bacaju kao
 `ApiError` (`app/errors.py`), a ulaz se proverava sa `validate_request` (`app/validation.py`).
 
+Slike: koristi se `app/modules/uploads/service.py` (uputstvo je u njegovom docstring-u). Slika se
+cuva u bazi (tabela `images`), entitet cuva `image_id`, klijent prikazuje `<API>/uploads/<id>`.
+Dozvoljeni su JPEG, PNG, GIF i WebP do `MAX_IMAGE_MB` (podrazumevano 5). Samostalni upload:
+`POST /uploads` (multipart polje `file`, zahteva prijavu) vraca `{"image": {"id", "url"}}`.
+
 Client (nakon sto je zadatak #6 zavrsen):
 
 ```

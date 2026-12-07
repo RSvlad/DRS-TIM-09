@@ -51,6 +51,8 @@ def load_config(env: Optional[Mapping[str, str]] = None) -> Dict[str, Any]:
         database=env["DB_NAME"],
     )
 
+    max_image_bytes = _int(env, "MAX_IMAGE_MB", 5) * 1024 * 1024
+
     return {
         "SECRET_KEY": env["SECRET_KEY"],
         "JWT_SECRET_KEY": env["JWT_SECRET_KEY"],
@@ -61,4 +63,7 @@ def load_config(env: Optional[Mapping[str, str]] = None) -> Dict[str, Any]:
         "REDIS_HOST": env.get("REDIS_HOST", "localhost"),
         "REDIS_PORT": _int(env, "REDIS_PORT", 6379),
         "CLIENT_URL": env.get("CLIENT_URL", "http://localhost:5173"),
+        # Najveca dozvoljena slika. Flask odbija vece zahteve (413) pre citanja tela; 1 MB je rezerva za multipart omot.
+        "MAX_IMAGE_BYTES": max_image_bytes,
+        "MAX_CONTENT_LENGTH": max_image_bytes + 1024 * 1024,
     }
