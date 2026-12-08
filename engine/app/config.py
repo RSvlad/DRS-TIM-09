@@ -1,0 +1,71 @@
+"""Konfiguracija engine-a. Sve vrednosti dolaze iz environment promenljivih (vidi .env.example)."""
+from __future__ import annotations
+
+import os
+from datetime import timedelta
+from typing import Any, Dict, Mapping, Optional
+
+from sqlalchemy.engine import URL
+
+# Bez ovih promenljivih aplikacija ne moze da radi, pa se start prekida sa jasnom porukom.
+REQUIRED_VARS = (
+    "SECRET_KEY",
+    "JWT_SECRET_KEY",
+    "DB_NAME",
+    "DB_USER",
+    "DB_PASSWORD",
+)
+
+
+class ConfigError(RuntimeError):
+    """Nedostaje ili je neispravna konfiguraciona vrednost."""
+
+
+def _int(env: Mapping[str, str], name: str, default: int) -> int:
+    raw = env.get(name)
+    if raw is None or raw == "":
+        return default
+    try:
+        return int(raw)
+    except ValueError:
+        raise ConfigError("Promenljiva {} mora biti ceo broj, a ima vrednost {!r}.".format(name, raw))
+
+
+def load_config(env: Optional[Mapping[str, str]] = None) -> Dict[str, Any]:
+    """Cita konfiguraciju iz environment-a i vraca je kao dict za `app.config`."""
+    env = os.environ if env is None else env
+
+    missing = [name for name in REQUIRED_VARS if not env.get(name)]
+    if missing:
+        raise ConfigError(
+            "Nedostaju obavezne environment promenljive: {}. Vidi .env.example.".format(", ".join(missing))
+        )
+
+    # PostgreSQL (ne SQLite). URL.create ispravno obradjuje specijalne karaktere u lozinci.
+    database_uri = URL.create(
+        "postgresql+psycopg2",
+        username=env["DB_USER"],
+        password=env["DB_PASSWORD"],
+        host=env.get("DB_HOST", "localhost"),
+        port=_int(env, "DB_PORT", 5432),
+        database=env["DB_NAME"],
+    )
+
+    max_image_bytes = _int(env, "MAX_IMAGE_MB", 5) * 1024 * 1024
+
+    return {
+        "SECRET_KEY": env["SECRET_KEY"],
+        "JWT_SECRET_KEY": env["JWT_SECRET_KEY"],
+        # Token traje JWT_EXPIRES_MINUTES; nema refresh tokena, posle isteka korisnik se ponovo prijavljuje.
+        "JWT_ACCESS_TOKEN_EXPIRES": timedelta(minutes=_int(env, "JWT_EXPIRES_MINUTES", 60)),
+        "SQLALCHEMY_DATABASE_URI": database_uri.render_as_string(hide_password=False),
+        "SQLALCHEMY_TRACK_MODIFICATIONS": False,
+        "REDIS_HOST": env.get("REDIS_HOST", "localhost"),
+        "REDIS_PORT": _int(env, "REDIS_PORT", 6379),
+        # Opciona lozinka Redis-a; prazna vrednost znaci da Redis nema lozinku (lokalni razvoj).
+        "REDIS_PASSWORD": env.get("REDIS_PASSWORD") or None,
+        "CLIENT_URL": env.get("CLIENT_URL", "http://localhost:5173"),
+        # Najveca dozvoljena slika. Flask odbija vece zahteve (413) pre citanja tela; 1 MB je rezerva za multipart omot.
+        "MAX_IMAGE_BYTES": max_image_bytes,
+        "MAX_CONTENT_LENGTH": max_image_bytes + 1024 * 1024,
+    }

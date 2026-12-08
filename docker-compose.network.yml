@@ -1,0 +1,11 @@
+# Samo za masinu sa podacima kada su engine i client na drugim racunarima (vidi docs/vise-racunara.md).
+# Objavljuje portove baze i Redis-a na mrezi; u osnovnom docker-compose.yml oni nisu izlozeni.
+#   docker compose -f docker-compose.yml -f docker-compose.network.yml up -d db redis
+
+services:
+  db:
+    ports:
+      - "${DB_PORT:-5432}:${DB_PORT:-5432}"
+  redis:
+    ports:
+      - "${REDIS_PORT:-6379}:${REDIS_PORT:-6379}"

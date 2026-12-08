@@ -29,13 +29,24 @@ Popuniti vrednosti u `.env`. Fajl `.env` je u `.gitignore` i ne ulazi u repozito
 
 ## Pokretanje
 
-Engine (nakon sto je zadatak #2 zavrsen):
+Engine (potrebni su PostgreSQL i Redis; podaci za konekciju su u `.env`):
 
 ```
 cd engine
 pipenv install --dev
-pipenv run flask run
+pipenv run flask --app wsgi db upgrade   # kreira tabele
+pipenv run flask --app wsgi run          # http://localhost:5000, provera: GET /health
 ```
+
+Nova tabela: dodati model u `engine/app/models/` (i import u `models/__init__.py`), pa
+`pipenv run flask --app wsgi db migrate -m "opis"` i `db upgrade`. Novi modul: paket u
+`engine/app/modules/<ime>/` i registracija u `modules/__init__.py`. Greske se bacaju kao
+`ApiError` (`app/errors.py`), a ulaz se proverava sa `validate_request` (`app/validation.py`).
+
+Slike: koristi se `app/modules/uploads/service.py` (uputstvo je u njegovom docstring-u). Slika se
+cuva u bazi (tabela `images`), entitet cuva `image_id`, klijent prikazuje `<API>/uploads/<id>`.
+Dozvoljeni su JPEG, PNG, GIF i WebP do `MAX_IMAGE_MB` (podrazumevano 5). Samostalni upload:
+`POST /uploads` (multipart polje `file`, zahteva prijavu) vraca `{"image": {"id", "url"}}`.
 
 Client (nakon sto je zadatak #6 zavrsen):
 
@@ -45,13 +56,29 @@ npm install
 npm run dev
 ```
 
-Ceo sistem jednom komandom (nakon sto je zadatak #8 zavrsen):
+Ceo sistem jednom komandom (client, engine, PostgreSQL i Redis, svaki u svom kontejneru):
 
 ```
+cp .env.example .env        # jednom; popuniti SECRET_KEY, JWT_SECRET_KEY i DB_PASSWORD
 docker compose up --build
 ```
 
-Ovaj odeljak se dopunjuje kako zadaci #2, #6 i #8 budu zavrseni.
+- Client: http://localhost:5173, engine: http://localhost:5000 (provera: `GET /health`).
+- Engine pri svakom startu sam pokrece migracije (`flask db upgrade`).
+- Podaci (baza, a time i slike) i Redis cuvaju se u Docker volume-ima `db_data` i `redis_data` i
+  prezive `docker compose down`. Potpuno brisanje podataka: `docker compose down -v`.
+- Isti `.env` radi za lokalni razvoj i za Docker; compose sam postavlja `DB_HOST=db` i `REDIS_HOST=redis`
+  (osim ako su zadati `DOCKER_DB_HOST`/`DOCKER_REDIS_HOST`).
+  Portovi se menjaju preko `ENGINE_PORT` i `CLIENT_PORT` (ako se promene, uskladiti `CLIENT_URL`,
+  `VITE_API_URL` i `VITE_WS_URL`). `DB_PORT` i `REDIS_PORT` su portovi na kojima baza i Redis slusaju u kontejneru.
+  Opciona `REDIS_PASSWORD` stavlja lozinku na Redis (i u kontejneru i u engine-u); prazna znaci bez lozinke.
+- `VITE_API_URL`, `VITE_WS_URL` i `VITE_WS_ENABLED` se ugradjuju u client pri build-u, pa posle izmene treba
+  `docker compose up --build`. `VITE_WS_ENABLED` je `false` dok engine nema Socket.IO server (#17/#30).
+- Baza nije izlozena na host; za pristup: `docker compose exec db psql -p <DB_PORT> -U <DB_USER> <DB_NAME>`.
+- Podela na vise racunara (podaci / engine / client): [docs/vise-racunara.md](docs/vise-racunara.md).
+- Test podaci i nalozi (`docker compose exec engine flask --app wsgi seed`): [docs/test-nalozi.md](docs/test-nalozi.md).
+
+Ovaj odeljak se dopunjuje kako zadaci budu zavrseni.
 
 ## Saradnja
 

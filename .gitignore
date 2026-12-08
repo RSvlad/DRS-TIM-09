@@ -17,8 +17,8 @@ node_modules/
 client/dist/
 *.log
 
-# Otpremljene slike i lokalni podaci
-uploads/
+# Lokalni podaci (slike se cuvaju u bazi; /uploads/ je samo za slucaj lokalnih fajlova u korenu)
+/uploads/
 *.sqlite3
 
 # IDE i OS

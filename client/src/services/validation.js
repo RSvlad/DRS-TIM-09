@@ -1,0 +1,66 @@
+// Provera ulaza na klijentu. Pravila odgovaraju onima u engine/app/validation.py:
+// server je izvor istine, ovde se samo ranije pokazuje poruka. Svaka funkcija vraca poruku greske ili null.
+
+const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const REQUIRED = "Polje je obavezno.";
+
+export function text(value, { max = 255 } = {}) {
+  const v = (value || "").trim();
+  if (!v) return REQUIRED;
+  if (v.length > max) return `Vrednost moze imati najvise ${max} karaktera.`;
+  return null;
+}
+
+export function email(value) {
+  const v = (value || "").trim();
+  if (!v) return REQUIRED;
+  if (v.length > 255) return "Vrednost moze imati najvise 255 karaktera.";
+  if (!EMAIL_RE.test(v)) return "Imejl adresa nije ispravna.";
+  return null;
+}
+
+/** Jacina lozinke: najmanje 8 karaktera, malo i veliko slovo i cifra (razmaci su deo lozinke). */
+export function newPassword(value) {
+  if (!value) return REQUIRED;
+  if (value.length < 8) return "Lozinka mora imati najmanje 8 karaktera.";
+  if (value.length > 128) return "Lozinka moze imati najvise 128 karaktera.";
+  if (!(/[a-z]/.test(value) && /[A-Z]/.test(value) && /\d/.test(value))) {
+    return "Lozinka mora sadrzati malo slovo, veliko slovo i cifru.";
+  }
+  return null;
+}
+
+/** Datum iz <input type="date"> (GGGG-MM-DD), ne u buducnosti. */
+export function pastDate(value) {
+  if (!value) return REQUIRED;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(value))) {
+    return "Datum mora biti u formatu GGGG-MM-DD.";
+  }
+  if (value > todayIso()) return "Datum ne moze biti u buducnosti.";
+  if (value < oldestBirthIso()) return `Datum ne moze biti stariji od ${MAX_AGE_YEARS} godina.`;
+  return null;
+}
+
+export function oneOf(value, choices) {
+  if (!value) return REQUIRED;
+  if (!choices.includes(value)) return `Dozvoljene vrednosti: ${choices.join(", ")}.`;
+  return null;
+}
+
+// Isto ogranicenje kao u engine-u (MAX_AGE_YEARS u modules/auth/routes.py).
+export const MAX_AGE_YEARS = 120;
+
+/** Najraniji dozvoljeni datum rodjenja kao GGGG-MM-DD. */
+export function oldestBirthIso() {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  const day = d.getMonth() === 1 && d.getDate() === 29 ? 28 : d.getDate();
+  return `${d.getFullYear() - MAX_AGE_YEARS}-${pad(d.getMonth() + 1)}-${pad(day)}`;
+}
+
+/** Danasnji datum (lokalno vreme) kao GGGG-MM-DD. */
+export function todayIso() {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}

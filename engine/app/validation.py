@@ -1,0 +1,174 @@
+"""Server-side validacija ulaza.
+
+Upotreba u ruti:
+
+    from app.validation import String, Email, Date, validate_request
+
+    data = validate_request({
+        "email": Email(),
+        "first_name": String(max_length=100),
+        "birth_date": Date(not_future=True),
+        "street_number": String(required=False, max_length=20),
+    })
+
+`validate_request` cita JSON telo, proverava sva polja i vraca ociscene vrednosti
+(samo polja iz seme; nepoznata polja se ignorisu). Neobavezno polje koje nije poslato
+ne ulazi u rezultat. Ako ima gresaka baca `ValidationError` (HTTP 422) sa porukom po polju.
+"""
+from __future__ import annotations
+
+import re
+from datetime import date, datetime
+from typing import Any, Dict, Iterable, Mapping
+
+from flask import request
+
+from .errors import ValidationError
+
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+class Field:
+    def __init__(self, required: bool = True) -> None:
+        self.required = required
+
+    def clean(self, value: Any) -> Any:
+        raise NotImplementedError
+
+
+class String(Field):
+    def __init__(self, required: bool = True, min_length: int = 1, max_length: int = 255,
+                 pattern: str = None, pattern_message: str = "Vrednost nije u ispravnom formatu.") -> None:
+        super().__init__(required)
+        self.min_length = min_length
+        self.max_length = max_length
+        self.pattern = re.compile(pattern) if pattern else None
+        self.pattern_message = pattern_message
+
+    def clean(self, value: Any) -> str:
+        if not isinstance(value, str):
+            raise ValueError("Vrednost mora biti tekst.")
+        value = value.strip()
+        if len(value) < self.min_length:
+            raise ValueError("Vrednost mora imati najmanje {} karaktera.".format(self.min_length))
+        if len(value) > self.max_length:
+            raise ValueError("Vrednost moze imati najvise {} karaktera.".format(self.max_length))
+        if self.pattern and not self.pattern.match(value):
+            raise ValueError(self.pattern_message)
+        return value
+
+
+class Email(String):
+    def __init__(self, required: bool = True, max_length: int = 255) -> None:
+        super().__init__(required, max_length=max_length)
+
+    def clean(self, value: Any) -> str:
+        value = super().clean(value).lower()
+        if not _EMAIL_RE.match(value):
+            raise ValueError("Imejl adresa nije ispravna.")
+        return value
+
+
+class Password(Field):
+    """Lozinka: najmanje 8 karaktera, malo i veliko slovo i cifra. Ne skracuje se (razmaci su deo lozinke).
+
+    `strength=False` (prijava) proverava samo tip i duzinu: pravila jacine vaze pri izboru lozinke,
+    ne pri unosu postojece.
+    """
+
+    def __init__(self, required: bool = True, min_length: int = 8, max_length: int = 128,
+                 strength: bool = True) -> None:
+        super().__init__(required)
+        self.min_length = min_length
+        self.max_length = max_length
+        self.strength = strength
+
+    def clean(self, value: Any) -> str:
+        if not isinstance(value, str):
+            raise ValueError("Lozinka mora biti tekst.")
+        if len(value) < self.min_length:
+            raise ValueError("Lozinka mora imati najmanje {} karaktera.".format(self.min_length))
+        if len(value) > self.max_length:
+            raise ValueError("Lozinka moze imati najvise {} karaktera.".format(self.max_length))
+        if self.strength and not (re.search(r"[a-z]", value) and re.search(r"[A-Z]", value) and re.search(r"\d", value)):
+            raise ValueError("Lozinka mora sadrzati malo slovo, veliko slovo i cifru.")
+        return value
+
+
+class Integer(Field):
+    def __init__(self, required: bool = True, min_value: int = None, max_value: int = None) -> None:
+        super().__init__(required)
+        self.min_value = min_value
+        self.max_value = max_value
+
+    def clean(self, value: Any) -> int:
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise ValueError("Vrednost mora biti ceo broj.")
+        if self.min_value is not None and value < self.min_value:
+            raise ValueError("Vrednost ne moze biti manja od {}.".format(self.min_value))
+        if self.max_value is not None and value > self.max_value:
+            raise ValueError("Vrednost ne moze biti veca od {}.".format(self.max_value))
+        return value
+
+
+class Date(Field):
+    """Datum u formatu YYYY-MM-DD."""
+
+    def __init__(self, required: bool = True, not_future: bool = False, max_years_ago: int = None) -> None:
+        super().__init__(required)
+        self.not_future = not_future
+        self.max_years_ago = max_years_ago
+
+    def clean(self, value: Any) -> date:
+        try:
+            parsed = datetime.strptime(value, "%Y-%m-%d").date()
+        except (TypeError, ValueError):
+            raise ValueError("Datum mora biti u formatu GGGG-MM-DD.")
+        if self.not_future and parsed > date.today():
+            raise ValueError("Datum ne moze biti u buducnosti.")
+        if self.max_years_ago is not None:
+            today = date.today()
+            try:
+                oldest = today.replace(year=today.year - self.max_years_ago)
+            except ValueError:  # 29. februar
+                oldest = today.replace(year=today.year - self.max_years_ago, day=28)
+            if parsed < oldest:
+                raise ValueError("Datum ne moze biti stariji od {} godina.".format(self.max_years_ago))
+        return parsed
+
+
+class Choice(Field):
+    def __init__(self, choices: Iterable[Any], required: bool = True) -> None:
+        super().__init__(required)
+        self.choices = list(choices)
+
+    def clean(self, value: Any) -> Any:
+        if value not in self.choices:
+            raise ValueError("Dozvoljene vrednosti: {}.".format(", ".join(str(c) for c in self.choices)))
+        return value
+
+
+def validate(data: Any, schema: Mapping[str, Field]) -> Dict[str, Any]:
+    if not isinstance(data, dict):
+        raise ValidationError("Telo zahteva mora biti JSON objekat.")
+
+    cleaned: Dict[str, Any] = {}
+    errors: Dict[str, str] = {}
+    for name, field in schema.items():
+        value = data.get(name)
+        if value is None or value == "":
+            if field.required:
+                errors[name] = "Polje je obavezno."
+            continue
+        try:
+            cleaned[name] = field.clean(value)
+        except ValueError as exc:
+            errors[name] = str(exc)
+
+    if errors:
+        raise ValidationError(details=errors)
+    return cleaned
+
+
+def validate_request(schema: Mapping[str, Field]) -> Dict[str, Any]:
+    return validate(request.get_json(silent=True), schema)
