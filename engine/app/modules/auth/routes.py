@@ -3,32 +3,19 @@ from flask_jwt_extended import get_jwt
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from ...errors import ApiError, ConflictError, UnauthorizedError
+from ...errors import ConflictError, UnauthorizedError
 from ...extensions import db
-from ...models.user import Role, User
+from ...models.user import EMAIL_TAKEN, GENDERS, MAX_AGE_YEARS, Role, User
 from ...validation import Choice, Date, Email, Password, String, validate_request
 from . import bp, login_attempts, token_blocklist
 from .decorators import login_required
+from .serializers import public_user
 from .tokens import issue_token
 
-GENDERS = ("muski", "zenski", "drugo")
-MAX_AGE_YEARS = 120
-
-EMAIL_TAKEN = "Nalog sa ovom imejl adresom vec postoji."
 INVALID_CREDENTIALS = "Imejl adresa ili lozinka nisu ispravni."
 
 # Hes nepostojece lozinke: provera se radi i kad nalog ne postoji, da vreme odgovora ne otkriva postojanje naloga.
 _DUMMY_HASH = generate_password_hash("nepostojeca-lozinka")
-
-
-def _public_user(user: User) -> dict:
-    return {
-        "id": user.id,
-        "first_name": user.first_name,
-        "last_name": user.last_name,
-        "email": user.email,
-        "role": user.role.value,
-    }
 
 
 @bp.post("/register")
@@ -69,15 +56,7 @@ def register():
         db.session.rollback()
         raise ConflictError(EMAIL_TAKEN, code="email_taken", details={"email": EMAIL_TAKEN})
 
-    return jsonify({"user": _public_user(user)}), 201
-
-
-def _blocked_error(minutes: int) -> ApiError:
-    return ApiError(
-        "Previse neuspesnih pokusaja prijave. Prijava je blokirana jos {} min.".format(minutes),
-        code="login_blocked",
-        status_code=429,
-    )
+    return jsonify({"user": public_user(user)}), 201
 
 
 @bp.post("/login")
@@ -92,17 +71,17 @@ def login():
     # Pokusaj se rezervise pre provere lozinke (atomarno), da istovremeni zahtevi ne zaobidju blokadu.
     attempt = login_attempts.start_attempt(email)
     if attempt > login_attempts.MAX_FAILED_ATTEMPTS:
-        raise _blocked_error(login_attempts.blocked_minutes(email))
+        raise login_attempts.blocked_error(email)
 
     user = User.query.filter_by(email=email).first()
     password_ok = check_password_hash(user.password_hash if user else _DUMMY_HASH, data["password"])
     if user is None or not password_ok:
         if attempt >= login_attempts.MAX_FAILED_ATTEMPTS:
-            raise _blocked_error(login_attempts.blocked_minutes(email))
+            raise login_attempts.blocked_error(email)
         raise UnauthorizedError(INVALID_CREDENTIALS, code="invalid_credentials")
 
     login_attempts.reset(email)
-    return jsonify({"token": issue_token(user), "user": _public_user(user)})
+    return jsonify({"token": issue_token(user), "user": public_user(user)})
 
 
 @bp.post("/logout")

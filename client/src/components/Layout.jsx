@@ -1,7 +1,7 @@
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import { useTheme } from "../hooks/useTheme";
-import { ROLES } from "../services/config";
+import { ROLES, assetUrl } from "../services/config";
 
 export default function Layout() {
   const { user, role, isAuthenticated, logout } = useAuth();
@@ -32,7 +32,10 @@ export default function Layout() {
           </button>
           {isAuthenticated ? (
             <>
-              <span className="session-name">{user.first_name} {user.last_name}</span>
+              <Link to="/profil" className="session-user">
+                {user.image_url && <img className="avatar" src={assetUrl(user.image_url)} alt="" />}
+                <span className="session-name">{user.first_name} {user.last_name}</span>
+              </Link>
               <button type="button" onClick={handleLogout}>Odjava</button>
             </>
           ) : (

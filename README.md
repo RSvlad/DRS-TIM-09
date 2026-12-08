@@ -48,6 +48,12 @@ cuva u bazi (tabela `images`), entitet cuva `image_id`, klijent prikazuje `<API>
 Dozvoljeni su JPEG, PNG, GIF i WebP do `MAX_IMAGE_MB` (podrazumevano 5). Samostalni upload:
 `POST /uploads` (multipart polje `file`, zahteva prijavu) vraca `{"image": {"id", "url"}}`.
 
+Profil prijavljenog korisnika (modul `app/modules/users`, stranica `/profil` u klijentu):
+`GET /users/me` vraca sve podatke profila; `PUT /users/me` menja ceo profil (ista pravila kao registracija,
+zauzet imejl je 409), a lozinku samo uz `current_password` i `new_password`; `PUT /users/me/image`
+(multipart polje `file`) dodaje ili menja sliku profila, `DELETE /users/me/image` je uklanja. Svi vracaju `{"user": {...}}`.
+`image_url` (putanja `/uploads/<id>` ili `null`) stize i uz prijavu.
+
 Imejl: `send_email_async(to, subject, body)` iz `app/mail` stavlja poruku u red u Redis-u, a salje je zaseban
 worker proces (`pipenv run flask --app wsgi mail-worker` u drugom terminalu; u Docker-u servis `mailer`).
 Bez `SMTP_HOST` poruke se samo ispisuju u log worker-a. Uputstvo i SMTP podesavanja: [docs/imejl.md](docs/imejl.md).

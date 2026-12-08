@@ -3,6 +3,12 @@ import enum
 from ..extensions import db
 
 
+# Pravila koja dele registracija i izmena profila.
+GENDERS = ("muski", "zenski")
+MAX_AGE_YEARS = 120
+EMAIL_TAKEN = "Nalog sa ovom imejl adresom vec postoji."  # poruka kada je `email` (unique) zauzet
+
+
 class Role(str, enum.Enum):
     RIBOLOVAC = "ribolovac"
     AUTOR = "autor"
@@ -32,6 +38,13 @@ class User(db.Model):
         ),
         nullable=False,
         default=Role.RIBOLOVAC,
+    )
+    # Slika profila (vidi modules/uploads/service.py). images.owner_id i users.image_id upucuju jedan na drugi,
+    # pa se ovaj kljuc pravi posle obe tabele (`use_alter`).
+    image_id = db.Column(
+        db.Integer,
+        db.ForeignKey("images.id", ondelete="SET NULL", use_alter=True, name="fk_users_image_id_images"),
+        nullable=True,
     )
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, server_default=db.func.now())
 
