@@ -8,9 +8,28 @@
   --border: #d5dee4;
   --success: #1b7a43;
   --error: #b3261e;
+  --on-primary: #ffffff;
+  --error-bg: #fdecea;
+  color-scheme: light;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   color: var(--text);
   background: var(--bg);
+}
+
+/* Tamna tema: data-theme="dark" na <html>, postavlja ga useTheme (i skripta u index.html pre prvog iscrtavanja) */
+:root[data-theme="dark"] {
+  --bg: #2b2f33;
+  --surface: #363b40;
+  --text: #ffffff;
+  --muted: #d6dde2;
+  --primary: #6cc4e8;
+  --primary-dark: #9ad7f0;
+  --border: #ffffff;
+  --success: #6fd49a;
+  --error: #ff8a80;
+  --on-primary: #10232d;
+  --error-bg: rgba(255, 138, 128, 0.12);
+  color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
@@ -39,11 +58,14 @@ button, .button-link {
   border: 1px solid var(--primary);
   border-radius: 6px;
   background: var(--primary);
-  color: #fff;
+  color: var(--on-primary);
   cursor: pointer;
   text-decoration: none;
 }
 button:hover, .button-link:hover { background: var(--primary-dark); }
+
+.theme-toggle { background: transparent; color: var(--primary); }
+.theme-toggle:hover { background: var(--primary); color: var(--on-primary); }
 
 .main { max-width: 960px; margin: 0 auto; padding: 1.5rem; }
 
@@ -109,7 +131,7 @@ button:hover, .button-link:hover { background: var(--primary-dark); }
   padding: 0.6rem 0.75rem;
   border: 1px solid var(--error);
   border-radius: 6px;
-  background: #fdecea;
+  background: var(--error-bg);
 }
 .auth-card form button[type="submit"] { width: 100%; }
 .auth-card button:disabled { opacity: 0.6; cursor: not-allowed; }
