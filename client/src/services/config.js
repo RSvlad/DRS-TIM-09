@@ -20,7 +20,6 @@ export const ROLE_LABELS = {
 export const GENDERS = [
   { value: "muski", label: "Muski" },
   { value: "zenski", label: "Zenski" },
-  { value: "drugo", label: "Drugo" },
 ];
 
 // Slike: isti formati i podrazumevana granica kao u engine-u (MAX_IMAGE_MB). Server je izvor istine i vraca 413.

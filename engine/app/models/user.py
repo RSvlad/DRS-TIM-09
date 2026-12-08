@@ -4,7 +4,7 @@ from ..extensions import db
 
 
 # Pravila koja dele registracija i izmena profila.
-GENDERS = ("muski", "zenski", "drugo")
+GENDERS = ("muski", "zenski")
 MAX_AGE_YEARS = 120
 EMAIL_TAKEN = "Nalog sa ovom imejl adresom vec postoji."  # poruka kada je `email` (unique) zauzet
 

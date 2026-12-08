@@ -28,7 +28,7 @@ TEST_USERS = (
     ("Jelena", "Jovanovic", "autor2@ribolov.test", Role.AUTOR, date(1990, 11, 23), "zenski", "Srbija", "Savska", "7a"),
     ("Marko", "Markovic", "ribolovac1@ribolov.test", Role.RIBOLOVAC, date(1995, 5, 9), "muski", "Srbija", "Tiski kej", "3"),
     ("Ana", "Anic", "ribolovac2@ribolov.test", Role.RIBOLOVAC, date(1998, 1, 30), "zenski", "Srbija", "Zmaj Jovina", "21"),
-    ("Sasa", "Savic", "ribolovac3@ribolov.test", Role.RIBOLOVAC, date(1988, 9, 17), "drugo", "Hrvatska", "Ilica", "45"),
+    ("Sasa", "Savic", "ribolovac3@ribolov.test", Role.RIBOLOVAC, date(1988, 9, 17), "muski", "Hrvatska", "Ilica", "45"),
 )
 
 
