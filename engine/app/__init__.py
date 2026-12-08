@@ -32,4 +32,7 @@ def create_app() -> Flask:
 
     from .seed import register_seed_command
     register_seed_command(app)
+
+    from .mail.worker import register_mail_commands
+    register_mail_commands(app)
     return app
