@@ -105,6 +105,9 @@ services:
     restart: unless-stopped
     environment: *engine-env
     command: ["flask", "--app", "wsgi", "mail-worker"]
+    # Mali init proces kao PID 1 prosledjuje SIGTERM worker-u; bez njega se signal koji stigne pre nego sto
+    # worker postavi svoj handler (tokom pokretanja) ignorise, pa Docker posle 10 s ubija kontejner.
+    init: true
     depends_on:
       redis:
         condition: service_healthy

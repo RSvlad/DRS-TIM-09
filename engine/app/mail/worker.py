@@ -32,6 +32,7 @@ MAX_ATTEMPTS = 5
 RETRY_BASE_SECONDS = 30
 POLL_SECONDS = 2            # koliko dugo BRPOP ceka; ujedno i koliko cesto se proveravaju ponovni pokusaji
 REDIS_DOWN_PAUSE_SECONDS = 5
+STOP_CHECK_SECONDS = 0.2    # koliko cesto pauza proverava da li je stigao zahtev za gasenje
 FAILED_KEEP = 1000
 REQUEUE_BATCH = 100
 
@@ -67,11 +68,21 @@ class MailWorker:
                 self.requeue_due(keys=[RETRY_KEY, QUEUE_KEY], args=[time.time(), REQUEUE_BATCH])
                 item = self.redis.brpop(QUEUE_KEY, timeout=POLL_SECONDS)
             except RedisError as err:
-                log.error("Redis nije dostupan (%s), novi pokusaj za %s s.", err, REDIS_DOWN_PAUSE_SECONDS)
-                time.sleep(REDIS_DOWN_PAUSE_SECONDS)
+                if self.running:
+                    log.error("Redis nije dostupan (%s), novi pokusaj za %s s.", err, REDIS_DOWN_PAUSE_SECONDS)
+                    self._pause(REDIS_DOWN_PAUSE_SECONDS)
                 continue
             if item is not None:
                 self.process(item[1])
+
+    def _pause(self, seconds: float) -> None:
+        """Pauza koja se prekida cim stigne zahtev za gasenje.
+
+        Obican time.sleep bi posle SIGTERM-a odspavao do kraja, pa bi Docker (10 s) ubio proces (exit 137).
+        """
+        deadline = time.monotonic() + seconds
+        while self.running and time.monotonic() < deadline:
+            time.sleep(STOP_CHECK_SECONDS)
 
     def process(self, raw: str) -> None:
         try:
