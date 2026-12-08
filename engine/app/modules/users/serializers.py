@@ -1,21 +1,9 @@
-"""Prikaz korisnika u odgovorima. `public_user` ide uz prijavu i u zaglavlje klijenta, `profile` na stranicu profila."""
+"""Pun profil korisnika (bez lozinke), za vlasnika naloga. Javni deo je `auth/serializers.py:public_user`."""
 from ...models.user import User
-from ..uploads.service import image_url
-
-
-def public_user(user: User) -> dict:
-    return {
-        "id": user.id,
-        "first_name": user.first_name,
-        "last_name": user.last_name,
-        "email": user.email,
-        "role": user.role.value,
-        "image_url": image_url(user.image_id),
-    }
+from ..auth.serializers import public_user
 
 
 def profile(user: User) -> dict:
-    """Svi podaci profila (bez lozinke), za vlasnika naloga."""
     return {
         **public_user(user),
         "birth_date": user.birth_date.isoformat(),

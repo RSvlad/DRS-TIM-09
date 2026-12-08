@@ -14,7 +14,7 @@ const VALIDATORS = {
   last_name: (v) => check.text(v, { max: 100 }),
   email: check.email,
   birth_date: check.pastDate,
-  gender: (v) => check.oneOf(v, GENDERS.map((g) => g.value)),
+  gender: (v) => check.oneOf(v, GENDERS),
   country: (v) => check.text(v, { max: 100 }),
   street: (v) => check.text(v, { max: 150 }),
   street_number: (v) => check.text(v, { max: 20 }),

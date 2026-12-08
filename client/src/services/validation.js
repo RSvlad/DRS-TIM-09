@@ -41,13 +41,16 @@ export function pastDate(value) {
   return null;
 }
 
-export function oneOf(value, choices) {
+/** Vrednost iz liste opcija `[{value, label}]` (npr. GENDERS); poruka navodi oznake, ne interne vrednosti. */
+export function oneOf(value, options) {
   if (!value) return REQUIRED;
-  if (!choices.includes(value)) return `Dozvoljene vrednosti: ${choices.join(", ")}.`;
+  if (!options.some((o) => o.value === value)) {
+    return `Izaberite jednu od ponudjenih vrednosti: ${options.map((o) => o.label).join(", ")}.`;
+  }
   return null;
 }
 
-// Isto ogranicenje kao u engine-u (MAX_AGE_YEARS u modules/auth/routes.py).
+// Isto ogranicenje kao u engine-u (MAX_AGE_YEARS u engine/app/models/user.py).
 export const MAX_AGE_YEARS = 120;
 
 /** Najraniji dozvoljeni datum rodjenja kao GGGG-MM-DD. */

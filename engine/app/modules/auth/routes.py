@@ -3,13 +3,13 @@ from flask_jwt_extended import get_jwt
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from ...errors import ApiError, ConflictError, UnauthorizedError
+from ...errors import ConflictError, UnauthorizedError
 from ...extensions import db
 from ...models.user import EMAIL_TAKEN, GENDERS, MAX_AGE_YEARS, Role, User
 from ...validation import Choice, Date, Email, Password, String, validate_request
-from ..users.serializers import public_user
 from . import bp, login_attempts, token_blocklist
 from .decorators import login_required
+from .serializers import public_user
 from .tokens import issue_token
 
 INVALID_CREDENTIALS = "Imejl adresa ili lozinka nisu ispravni."
@@ -59,14 +59,6 @@ def register():
     return jsonify({"user": public_user(user)}), 201
 
 
-def _blocked_error(minutes: int) -> ApiError:
-    return ApiError(
-        "Previse neuspesnih pokusaja prijave. Prijava je blokirana jos {} min.".format(minutes),
-        code="login_blocked",
-        status_code=429,
-    )
-
-
 @bp.post("/login")
 def login():
     """Prijava: vraca `{token, user}`. Tri uzastopna neuspeha (po imejlu) blokiraju prijavu na 15 minuta."""
@@ -79,13 +71,13 @@ def login():
     # Pokusaj se rezervise pre provere lozinke (atomarno), da istovremeni zahtevi ne zaobidju blokadu.
     attempt = login_attempts.start_attempt(email)
     if attempt > login_attempts.MAX_FAILED_ATTEMPTS:
-        raise _blocked_error(login_attempts.blocked_minutes(email))
+        raise login_attempts.blocked_error(email)
 
     user = User.query.filter_by(email=email).first()
     password_ok = check_password_hash(user.password_hash if user else _DUMMY_HASH, data["password"])
     if user is None or not password_ok:
         if attempt >= login_attempts.MAX_FAILED_ATTEMPTS:
-            raise _blocked_error(login_attempts.blocked_minutes(email))
+            raise login_attempts.blocked_error(email)
         raise UnauthorizedError(INVALID_CREDENTIALS, code="invalid_credentials")
 
     login_attempts.reset(email)

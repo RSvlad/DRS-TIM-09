@@ -7,6 +7,7 @@ from ...errors import ConflictError, ValidationError
 from ...extensions import db
 from ...models.user import EMAIL_TAKEN, GENDERS, MAX_AGE_YEARS, User
 from ...validation import Choice, Date, Email, Password, String, validate_request
+from ..auth import login_attempts
 from ..auth.decorators import current_user, login_required
 from ..uploads import service as uploads
 from . import bp
@@ -30,6 +31,22 @@ PROFILE_SCHEMA = {
 }
 
 
+def _check_current_password(user: User, password: str) -> None:
+    """Provera trenutne lozinke sa istim brojacem neuspeha kao prijava (po imejlu naloga).
+
+    Bez ovoga bi vazeci token omogucio neograniceno pogadjanje lozinke. Tri pogresne lozinke ovde ili
+    pri prijavi blokiraju i prijavu i promenu lozinke na 15 minuta (429).
+    """
+    attempt = login_attempts.start_attempt(user.email)
+    if attempt > login_attempts.MAX_FAILED_ATTEMPTS:
+        raise login_attempts.blocked_error(user.email)
+    if not check_password_hash(user.password_hash, password):
+        if attempt >= login_attempts.MAX_FAILED_ATTEMPTS:
+            raise login_attempts.blocked_error(user.email)
+        raise ValidationError(details={"current_password": WRONG_PASSWORD})
+    login_attempts.reset(user.email)
+
+
 @bp.get("/me")
 @login_required
 def get_me():
@@ -49,8 +66,7 @@ def update_me():
     if new_password is not None:
         if current_password is None:
             raise ValidationError(details={"current_password": "Unesite trenutnu lozinku."})
-        if not check_password_hash(user.password_hash, current_password):
-            raise ValidationError(details={"current_password": WRONG_PASSWORD})
+        _check_current_password(user, current_password)
         user.password_hash = generate_password_hash(new_password)
 
     if data["email"] != user.email:
