@@ -1,7 +1,8 @@
 """Slanje jedne poruke preko SMTP-a. Koristi ga samo worker (`worker.py`), nikad HTTP zahtev.
 
 Podesavanja dolaze iz environment-a (vidi .env.example): SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD,
-MAIL_FROM. Port 465 koristi SSL od pocetka (SMTP_SSL), ostali portovi STARTTLS kada ga server nudi.
+MAIL_FROM. Port 465 koristi SSL od pocetka (SMTP_SSL), ostali portovi STARTTLS. Ako server ne nudi STARTTLS,
+poruka se salje samo bez prijave (SMTP_USER); sa prijavom se odbija, da lozinka ne bi isla u otvorenom tekstu.
 Bez SMTP_HOST poruka se samo ispisuje u log worker-a (lokalni razvoj bez mejl servera).
 """
 from __future__ import annotations
@@ -83,9 +84,14 @@ def _deliver(settings: SmtpSettings, email: EmailMessage) -> None:
         server = smtplib.SMTP(settings.host, settings.port, timeout=SMTP_TIMEOUT_SECONDS)
     with server:
         server.ehlo()
-        if settings.port != SSL_PORT and server.has_extn("starttls"):
-            server.starttls(context=context)
-            server.ehlo()
+        if settings.port != SSL_PORT:
+            if server.has_extn("starttls"):
+                server.starttls(context=context)
+                server.ehlo()
+            elif settings.user:
+                # Bez TLS-a bi se lozinka poslala u otvorenom tekstu (npr. kada neko ukloni STARTTLS iz odgovora).
+                raise PermanentMailError(
+                    "Server ne nudi STARTTLS, pa se prijava (SMTP_USER) ne salje u otvorenom tekstu.")
         if settings.user:
             server.login(settings.user, settings.password or "")
         refused = server.send_message(email)
@@ -105,9 +111,14 @@ def send(settings: SmtpSettings, message: Mapping[str, Any]) -> None:
 
     try:
         _deliver(settings, email)
-    except (smtplib.SMTPRecipientsRefused, smtplib.SMTPSenderRefused, smtplib.SMTPNotSupportedError) as err:
+    except smtplib.SMTPRecipientsRefused as err:
+        # Svi primaoci su odbijeni: 4xx (npr. 451 greylisting) moze da prodje, ostalo je trajno.
+        if any(400 <= code < 500 for code, _ in err.recipients.values()):
+            raise TemporaryMailError(str(err)) from err
         raise PermanentMailError(str(err)) from err
-    except smtplib.SMTPResponseException as err:
+    except smtplib.SMTPNotSupportedError as err:
+        raise PermanentMailError(str(err)) from err
+    except smtplib.SMTPResponseException as err:  # ukljucuje SMTPSenderRefused
         # 5xx je trajno odbijanje (npr. 535 pogresna lozinka), 4xx privremeno (npr. 421 server zauzet).
         if 500 <= err.smtp_code < 600:
             raise PermanentMailError("{} {}".format(err.smtp_code, err.smtp_error)) from err

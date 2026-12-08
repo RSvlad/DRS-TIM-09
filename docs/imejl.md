@@ -22,7 +22,8 @@ send_email_async(user.email, "Zahtev za ulogu autora", "Vas zahtev je odbijen. R
 - `to` je jedna adresa ili lista adresa, `body` je obican tekst (UTF-8, dozvoljena su nasa slova).
 - Vraca `True` kada je poruka u redu. Ako Redis nije dostupan, greska ide u log i vraca se `False`; izuzetak
   se ne baca, jer neposlato obavestenje ne sme da obori zahtev koji je vec uspeo.
-- Bez primaoca ili naslova baca `ValueError` (greska u kodu, ne u podacima korisnika).
+- Bez primaoca ili naslova, ili sa novim redom u adresi, baca `ValueError` (greska u kodu, ne u podacima
+  korisnika). Novi red u naslovu se menja razmakom.
 - Poziv traje koliko i jedan `LPUSH` u Redis, bez obzira na to da li je SMTP server spor ili nedostupan.
 
 ## Pokretanje worker-a
@@ -76,8 +77,8 @@ jasnom porukom. Test nalozi iz seed-a imaju domen `.test`, koji ne postoji, pa n
 
 | Greska | Primer | Postupak |
 | --- | --- | --- |
-| privremena | server nedostupan, timeout, prekinuta veza, odgovor `4xx` | ponovni pokusaj posle 30 s, 60 s, 120 s, 240 s (ukupno 5 pokusaja) |
-| trajna | odbijen primalac, pogresna lozinka (`535`), drugi odgovor `5xx` | odmah u `mail:failed` |
+| privremena | server nedostupan, timeout, prekinuta veza, odgovor `4xx` (i kada su svi primaoci odbijeni sa `4xx`, npr. greylisting `451`) | ponovni pokusaj posle 30 s, 60 s, 120 s, 240 s (ukupno 5 pokusaja) |
+| trajna | odbijen primalac (`5xx`), pogresna lozinka (`535`), drugi odgovor `5xx`, server bez STARTTLS-a a podesen je `SMTP_USER` (lozinka se ne salje u otvorenom tekstu), neocekivana greska pri slanju | odmah u `mail:failed` |
 | Redis nedostupan (u ruti) | | `send_email_async` vraca `False`, zapis u logu engine-a |
 | Redis nedostupan (u worker-u) | | worker ceka 5 s i pokusava ponovo, ne gasi se |
 

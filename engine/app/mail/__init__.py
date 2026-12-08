@@ -16,6 +16,7 @@ jer neposlato obavestenje ne sme da obori zahtev koji je vec uspeo.
 from __future__ import annotations
 
 import json
+import re
 import time
 import uuid
 from typing import Iterable, List, Union
@@ -32,23 +33,29 @@ FAILED_KEY = "mail:failed"    # lista poruka koje nisu poslate ni posle svih pok
 
 Recipients = Union[str, Iterable[str]]
 
+_LINE_BREAKS = re.compile(r"[\r\n]+")
+
 
 def _normalize_recipients(to: Recipients) -> List[str]:
     items = [to] if isinstance(to, str) else list(to)
     recipients = [item.strip() for item in items if item and item.strip()]
     if not recipients:
         raise ValueError("Imejl mora imati bar jednog primaoca.")
+    if any("\r" in item or "\n" in item for item in recipients):
+        raise ValueError("Adresa primaoca ne sme da sadrzi novi red.")
     return recipients
 
 
 def build_message(to: Recipients, subject: str, body: str) -> dict:
     """Poruka u obliku u kom se cuva u redu."""
-    if not subject or not subject.strip():
+    # Novi red u naslovu (npr. iz naslova objave) se menja razmakom: zaglavlje imejla ga ne dozvoljava.
+    subject = _LINE_BREAKS.sub(" ", subject or "").strip()
+    if not subject:
         raise ValueError("Imejl mora imati naslov.")
     return {
         "id": uuid.uuid4().hex,
         "to": _normalize_recipients(to),
-        "subject": subject.strip(),
+        "subject": subject,
         "body": body or "",
         "attempts": 0,
         "created_at": time.time(),
