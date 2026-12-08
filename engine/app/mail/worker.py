@@ -112,6 +112,10 @@ class MailWorker:
                 self._store(lambda: self.redis.zadd(RETRY_KEY, {json.dumps(message): time.time() + delay}),
                             message)
             return
+        except Exception as err:  # noqa: BLE001 - jedna losa poruka ne sme da obori worker
+            log.exception("Imejl %s za %s nije poslat (neocekivana greska).", message.get("id"), recipients)
+            self._fail(message, "neocekivana greska: {}: {}".format(type(err).__name__, err))
+            return
         log.info("Imejl %s poslat: %s, \"%s\"", message["id"], recipients, message["subject"])
 
     def _fail(self, message: Dict[str, Any], reason: str) -> None:
