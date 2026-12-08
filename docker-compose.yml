@@ -1,8 +1,32 @@
-# Ceo sistem: client, engine, database (PostgreSQL) i redis. Pokretanje: docker compose up --build
+# Ceo sistem: client, engine, mailer, database (PostgreSQL) i redis. Pokretanje: docker compose up --build
 # Konfiguracija dolazi iskljucivo iz environment promenljivih (fajl .env u korenu, vidi .env.example).
 # DB_HOST i REDIS_HOST se ovde prepisuju na imena servisa; ostalo se uzima iz .env.
 
 name: ribolov
+
+# Zajednicko okruzenje za engine i mailer (isti kod, ista konfiguracija).
+x-engine-env: &engine-env
+  ENGINE_HOST: 0.0.0.0
+  ENGINE_PORT: ${ENGINE_PORT:-5000}
+  SECRET_KEY: ${SECRET_KEY:?SECRET_KEY nije podesen u .env}
+  JWT_SECRET_KEY: ${JWT_SECRET_KEY:?JWT_SECRET_KEY nije podesen u .env}
+  JWT_EXPIRES_MINUTES: ${JWT_EXPIRES_MINUTES:-60}
+  CLIENT_URL: ${CLIENT_URL:-http://localhost:5173}
+  # Podrazumevano su baza i Redis kontejneri u ovom compose-u; DOCKER_*_HOST ih usmerava na drugu masinu.
+  DB_HOST: ${DOCKER_DB_HOST:-db}
+  DB_PORT: ${DB_PORT:-5432}
+  DB_NAME: ${DB_NAME}
+  DB_USER: ${DB_USER}
+  DB_PASSWORD: ${DB_PASSWORD}
+  REDIS_HOST: ${DOCKER_REDIS_HOST:-redis}
+  REDIS_PORT: ${REDIS_PORT:-6379}
+  REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+  SMTP_HOST: ${SMTP_HOST:-}
+  SMTP_PORT: ${SMTP_PORT:-587}
+  SMTP_USER: ${SMTP_USER:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  MAIL_FROM: ${MAIL_FROM:-}
+  MAX_IMAGE_MB: ${MAX_IMAGE_MB:-5}
 
 services:
   db:
@@ -56,28 +80,7 @@ services:
       context: .
       dockerfile: docker/engine.Dockerfile
     restart: unless-stopped
-    environment:
-      ENGINE_HOST: 0.0.0.0
-      ENGINE_PORT: ${ENGINE_PORT:-5000}
-      SECRET_KEY: ${SECRET_KEY:?SECRET_KEY nije podesen u .env}
-      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?JWT_SECRET_KEY nije podesen u .env}
-      JWT_EXPIRES_MINUTES: ${JWT_EXPIRES_MINUTES:-60}
-      CLIENT_URL: ${CLIENT_URL:-http://localhost:5173}
-      # Podrazumevano su baza i Redis kontejneri u ovom compose-u; DOCKER_*_HOST ih usmerava na drugu masinu.
-      DB_HOST: ${DOCKER_DB_HOST:-db}
-      DB_PORT: ${DB_PORT:-5432}
-      DB_NAME: ${DB_NAME}
-      DB_USER: ${DB_USER}
-      DB_PASSWORD: ${DB_PASSWORD}
-      REDIS_HOST: ${DOCKER_REDIS_HOST:-redis}
-      REDIS_PORT: ${REDIS_PORT:-6379}
-      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
-      SMTP_HOST: ${SMTP_HOST:-}
-      SMTP_PORT: ${SMTP_PORT:-587}
-      SMTP_USER: ${SMTP_USER:-}
-      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
-      MAIL_FROM: ${MAIL_FROM:-}
-      MAX_IMAGE_MB: ${MAX_IMAGE_MB:-5}
+    environment: *engine-env
     ports:
       - "${ENGINE_PORT:-5000}:${ENGINE_PORT:-5000}"
     depends_on:
@@ -92,6 +95,19 @@ services:
       timeout: 5s
       retries: 6
       start_period: 20s
+
+  # Mail worker: zaseban proces koji salje imejlove iz reda u Redis-u (vidi docs/imejl.md).
+  # Isti image kao engine, druga komanda. Ne koristi bazu, samo Redis i SMTP podesavanja.
+  mailer:
+    build:
+      context: .
+      dockerfile: docker/engine.Dockerfile
+    restart: unless-stopped
+    environment: *engine-env
+    command: ["flask", "--app", "wsgi", "mail-worker"]
+    depends_on:
+      redis:
+        condition: service_healthy
 
   client:
     build:
