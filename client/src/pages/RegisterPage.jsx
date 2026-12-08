@@ -143,7 +143,7 @@ export default function RegisterPage() {
         <div className="field-row">
           <Field name="birth_date" label="Datum rodjenja" error={fieldErrors.birth_date}>
             {(props) => (
-              <input {...props} {...bind} type="date" autoComplete="bday" max={check.todayIso()} value={form.birth_date} />
+              <input {...props} {...bind} type="date" autoComplete="bday" min={check.oldestBirthIso()} max={check.todayIso()} value={form.birth_date} />
             )}
           </Field>
           <Field name="gender" label="Pol" error={fieldErrors.gender}>

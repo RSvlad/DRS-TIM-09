@@ -114,9 +114,10 @@ class Integer(Field):
 class Date(Field):
     """Datum u formatu YYYY-MM-DD."""
 
-    def __init__(self, required: bool = True, not_future: bool = False) -> None:
+    def __init__(self, required: bool = True, not_future: bool = False, max_years_ago: int = None) -> None:
         super().__init__(required)
         self.not_future = not_future
+        self.max_years_ago = max_years_ago
 
     def clean(self, value: Any) -> date:
         try:
@@ -125,6 +126,14 @@ class Date(Field):
             raise ValueError("Datum mora biti u formatu GGGG-MM-DD.")
         if self.not_future and parsed > date.today():
             raise ValueError("Datum ne moze biti u buducnosti.")
+        if self.max_years_ago is not None:
+            today = date.today()
+            try:
+                oldest = today.replace(year=today.year - self.max_years_ago)
+            except ValueError:  # 29. februar
+                oldest = today.replace(year=today.year - self.max_years_ago, day=28)
+            if parsed < oldest:
+                raise ValueError("Datum ne moze biti stariji od {} godina.".format(self.max_years_ago))
         return parsed
 
 

@@ -37,6 +37,7 @@ export function pastDate(value) {
     return "Datum mora biti u formatu GGGG-MM-DD.";
   }
   if (value > todayIso()) return "Datum ne moze biti u buducnosti.";
+  if (value < oldestBirthIso()) return `Datum ne moze biti stariji od ${MAX_AGE_YEARS} godina.`;
   return null;
 }
 
@@ -44,6 +45,17 @@ export function oneOf(value, choices) {
   if (!value) return REQUIRED;
   if (!choices.includes(value)) return `Dozvoljene vrednosti: ${choices.join(", ")}.`;
   return null;
+}
+
+// Isto ogranicenje kao u engine-u (MAX_AGE_YEARS u modules/auth/routes.py).
+export const MAX_AGE_YEARS = 120;
+
+/** Najraniji dozvoljeni datum rodjenja kao GGGG-MM-DD. */
+export function oldestBirthIso() {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  const day = d.getMonth() === 1 && d.getDate() === 29 ? 28 : d.getDate();
+  return `${d.getFullYear() - MAX_AGE_YEARS}-${pad(d.getMonth() + 1)}-${pad(day)}`;
 }
 
 /** Danasnji datum (lokalno vreme) kao GGGG-MM-DD. */

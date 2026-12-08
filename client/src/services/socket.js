@@ -1,10 +1,11 @@
 import { io } from "socket.io-client";
-import { WS_URL } from "./config";
+import { WS_ENABLED, WS_URL } from "./config";
 
 // Jedna deljena konekcija za celu aplikaciju. Otvara se nakon prijave, zatvara pri odjavi.
 const socket = io(WS_URL, { autoConnect: false });
 
 export function connectSocket(token) {
+  if (!WS_ENABLED) return;
   socket.auth = { token };
   if (socket.connected) socket.disconnect();
   socket.connect();

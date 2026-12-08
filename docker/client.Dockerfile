@@ -9,8 +9,10 @@ RUN npm ci
 # VITE_* se ugradjuju u aplikaciju pri build-u (adresa engine-a kako je vidi pregledac).
 ARG VITE_API_URL=http://localhost:5000
 ARG VITE_WS_URL=
+ARG VITE_WS_ENABLED=false
 ENV VITE_API_URL=$VITE_API_URL \
-    VITE_WS_URL=$VITE_WS_URL
+    VITE_WS_URL=$VITE_WS_URL \
+    VITE_WS_ENABLED=$VITE_WS_ENABLED
 
 COPY client/ .
 RUN npm run build

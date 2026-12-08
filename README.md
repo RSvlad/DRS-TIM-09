@@ -72,8 +72,8 @@ docker compose up --build
   Portovi se menjaju preko `ENGINE_PORT` i `CLIENT_PORT` (ako se promene, uskladiti `CLIENT_URL`,
   `VITE_API_URL` i `VITE_WS_URL`). `DB_PORT` i `REDIS_PORT` su portovi na kojima baza i Redis slusaju u kontejneru.
   Opciona `REDIS_PASSWORD` stavlja lozinku na Redis (i u kontejneru i u engine-u); prazna znaci bez lozinke.
-- `VITE_API_URL` i `VITE_WS_URL` se ugradjuju u client pri build-u, pa posle izmene treba
-  `docker compose up --build`.
+- `VITE_API_URL`, `VITE_WS_URL` i `VITE_WS_ENABLED` se ugradjuju u client pri build-u, pa posle izmene treba
+  `docker compose up --build`. `VITE_WS_ENABLED` je `false` dok engine nema Socket.IO server (#17/#30).
 - Baza nije izlozena na host; za pristup: `docker compose exec db psql -p <DB_PORT> -U <DB_USER> <DB_NAME>`.
 - Podela na vise racunara (podaci / engine / client): [docs/vise-racunara.md](docs/vise-racunara.md).
 - Test podaci i nalozi (`docker compose exec engine flask --app wsgi seed`): [docs/test-nalozi.md](docs/test-nalozi.md).

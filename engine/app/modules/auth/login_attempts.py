@@ -1,9 +1,9 @@
 """Brojanje neuspesnih prijava u Redis-u i blokada naloga.
 
-Kljuc `login:fail:<email>` je brojac neuspesnih pokusaja sa TTL-om od 15 minuta. Svaki neuspeh
-dize brojac i obnavlja TTL, pa se brojac sam brise posle 15 minuta bez neuspeha. Kada brojac
-dostigne MAX_FAILED_ATTEMPTS, nalog je blokiran dok kljuc ne istekne; pokusaji tokom blokade
-ne diraju kljuc, pa blokada ne traje duze od 15 minuta od treceg neuspeha.
+Kljuc `login:fail:<email>` je brojac pokusaja sa TTL-om od 15 minuta. Pokusaj se broji (INCR) pre
+provere lozinke, pa istovremeni zahtevi ne mogu da zaobidju limit; uspesna prijava brise brojac.
+Kada neuspesnih pokusaja bude MAX_FAILED_ATTEMPTS, nalog je blokiran dok kljuc ne istekne; pokusaji
+tokom blokade ne obnavljaju TTL, pa blokada ne traje duze od 15 minuta od treceg neuspeha.
 
 Blokada je po nalogu (imejl), ne po IP adresi, i broji se i imejl koji ne postoji, da se ne bi
 otkrivalo koji nalozi postoje. Ako Redis nije dostupan, prijava nije moguca (503): blokada se
@@ -51,14 +51,19 @@ def blocked_minutes(email: str) -> int:
     return max(1, math.ceil(max(seconds, 0) / 60))
 
 
-def register_failure(email: str) -> int:
-    """Belezi neuspeh i vraca broj neuspesnih pokusaja."""
+def start_attempt(email: str) -> int:
+    """Atomarno rezervise pokusaj prijave pre provere lozinke i vraca njegov redni broj.
+
+    Svaki istovremeni zahtev dobija svoj broj (INCR), pa najvise MAX_FAILED_ATTEMPTS zahteva stigne do
+    provere lozinke. TTL se obnavlja samo dok pokusaj jos sme da se proveri; pokusaji preko limita ne
+    produzavaju blokadu. Uspesna prijava brise brojac (`reset`).
+    """
     with _redis_guard():
-        pipe = get_redis().pipeline()  # MULTI/EXEC: brojac i TTL se menjaju zajedno
-        pipe.incr(_key(email))
-        pipe.expire(_key(email), BLOCK_SECONDS)
-        failed, _ = pipe.execute()
-    return int(failed)
+        redis = get_redis()
+        attempt = int(redis.incr(_key(email)))
+        if attempt <= MAX_FAILED_ATTEMPTS or redis.ttl(_key(email)) < 0:
+            redis.expire(_key(email), BLOCK_SECONDS)
+    return attempt
 
 
 def reset(email: str) -> None:

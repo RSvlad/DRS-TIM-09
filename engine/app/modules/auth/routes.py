@@ -12,6 +12,7 @@ from .decorators import login_required
 from .tokens import issue_token
 
 GENDERS = ("muski", "zenski", "drugo")
+MAX_AGE_YEARS = 120
 
 EMAIL_TAKEN = "Nalog sa ovom imejl adresom vec postoji."
 INVALID_CREDENTIALS = "Imejl adresa ili lozinka nisu ispravni."
@@ -38,7 +39,7 @@ def register():
         "last_name": String(max_length=100),
         "email": Email(),
         "password": Password(),
-        "birth_date": Date(not_future=True),
+        "birth_date": Date(not_future=True, max_years_ago=MAX_AGE_YEARS),
         "gender": Choice(GENDERS),
         "country": String(max_length=100),
         "street": String(max_length=150),
@@ -88,15 +89,15 @@ def login():
     })
     email = data["email"]
 
-    minutes = login_attempts.blocked_minutes(email)
-    if minutes:
-        raise _blocked_error(minutes)
+    # Pokusaj se rezervise pre provere lozinke (atomarno), da istovremeni zahtevi ne zaobidju blokadu.
+    attempt = login_attempts.start_attempt(email)
+    if attempt > login_attempts.MAX_FAILED_ATTEMPTS:
+        raise _blocked_error(login_attempts.blocked_minutes(email))
 
     user = User.query.filter_by(email=email).first()
     password_ok = check_password_hash(user.password_hash if user else _DUMMY_HASH, data["password"])
     if user is None or not password_ok:
-        failed = login_attempts.register_failure(email)
-        if failed >= login_attempts.MAX_FAILED_ATTEMPTS:
+        if attempt >= login_attempts.MAX_FAILED_ATTEMPTS:
             raise _blocked_error(login_attempts.blocked_minutes(email))
         raise UnauthorizedError(INVALID_CREDENTIALS, code="invalid_credentials")
 
