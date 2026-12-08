@@ -65,6 +65,12 @@ def load_config(env: Optional[Mapping[str, str]] = None) -> Dict[str, Any]:
         # Opciona lozinka Redis-a; prazna vrednost znaci da Redis nema lozinku (lokalni razvoj).
         "REDIS_PASSWORD": env.get("REDIS_PASSWORD") or None,
         "CLIENT_URL": env.get("CLIENT_URL", "http://localhost:5173"),
+        # Imejl (salje ga mail worker, vidi docs/imejl.md). Bez SMTP_HOST poruke se samo ispisuju u log worker-a.
+        "SMTP_HOST": env.get("SMTP_HOST") or None,
+        "SMTP_PORT": _int(env, "SMTP_PORT", 587),
+        "SMTP_USER": env.get("SMTP_USER") or None,
+        "SMTP_PASSWORD": env.get("SMTP_PASSWORD") or None,
+        "MAIL_FROM": env.get("MAIL_FROM") or None,
         # Najveca dozvoljena slika. Flask odbija vece zahteve (413) pre citanja tela; 1 MB je rezerva za multipart omot.
         "MAX_IMAGE_BYTES": max_image_bytes,
         "MAX_CONTENT_LENGTH": max_image_bytes + 1024 * 1024,

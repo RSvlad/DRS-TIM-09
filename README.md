@@ -54,6 +54,10 @@ zauzet imejl je 409), a lozinku samo uz `current_password` i `new_password`; `PU
 (multipart polje `file`) dodaje ili menja sliku profila, `DELETE /users/me/image` je uklanja. Svi vracaju `{"user": {...}}`.
 `image_url` (putanja `/uploads/<id>` ili `null`) stize i uz prijavu.
 
+Imejl: `send_email_async(to, subject, body)` iz `app/mail` stavlja poruku u red u Redis-u, a salje je zaseban
+worker proces (`pipenv run flask --app wsgi mail-worker` u drugom terminalu; u Docker-u servis `mailer`).
+Bez `SMTP_HOST` poruke se samo ispisuju u log worker-a. Uputstvo i SMTP podesavanja: [docs/imejl.md](docs/imejl.md).
+
 Client (nakon sto je zadatak #6 zavrsen):
 
 ```
@@ -62,7 +66,7 @@ npm install
 npm run dev
 ```
 
-Ceo sistem jednom komandom (client, engine, PostgreSQL i Redis, svaki u svom kontejneru):
+Ceo sistem jednom komandom (client, engine, mail worker, PostgreSQL i Redis, svaki u svom kontejneru):
 
 ```
 cp .env.example .env        # jednom; popuniti SECRET_KEY, JWT_SECRET_KEY i DB_PASSWORD

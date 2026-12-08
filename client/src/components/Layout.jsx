@@ -1,9 +1,11 @@
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
+import { useTheme } from "../hooks/useTheme";
 import { ROLES, assetUrl } from "../services/config";
 
 export default function Layout() {
   const { user, role, isAuthenticated, logout } = useAuth();
+  const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
 
   const handleLogout = async () => {
@@ -21,6 +23,13 @@ export default function Layout() {
           {role === ROLES.ADMINISTRATOR && <NavLink to="/admin">Administracija</NavLink>}
         </nav>
         <div className="session">
+          <button
+            type="button"
+            className="theme-toggle"
+            onClick={toggleTheme}
+          >
+            {theme === "dark" ? "Svetli rezim" : "Tamni rezim"}
+          </button>
           {isAuthenticated ? (
             <>
               <Link to="/profil" className="session-user">

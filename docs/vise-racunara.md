@@ -34,14 +34,14 @@ Primer: podaci na `192.168.0.10`, engine na `192.168.0.11`, client na `192.168.0
 docker compose -f docker-compose.yml -f docker-compose.network.yml up -d --wait db redis
 ```
 
-**Racunar sa engine-om** (`192.168.0.11`). `--no-deps` ne podize lokalnu bazu i Redis:
+**Racunar sa engine-om** (`192.168.0.11`), zajedno sa mail worker-om (`mailer`). `--no-deps` ne podize lokalnu bazu i Redis:
 
 ```
-docker compose up -d --build --no-deps --wait engine
+docker compose up -d --build --no-deps --wait engine mailer
 ```
 
 Engine pri startu sam izvrsi migracije nad udaljenom bazom. Ako podaci jos nisu dostupni, kontejner se restartuje
-dok se ne povezu.
+dok se ne povezu. Mail worker koristi isti Redis (red poruka), pa moze i na zaseban racunar istom komandom (`... --wait mailer`).
 
 **Racunar sa klijentom** (`192.168.0.12`):
 
