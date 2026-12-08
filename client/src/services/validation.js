@@ -64,3 +64,11 @@ export function todayIso() {
   const pad = (n) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
+
+/** Slika iz <input type="file">: dozvoljen format i velicina (iste granice kao u engine-u). */
+export function imageFile(file, { types, maxMb }) {
+  if (!file) return "Izaberite sliku.";
+  if (!types.includes(file.type)) return "Dozvoljeni formati slike: JPEG, PNG, GIF i WebP.";
+  if (file.size > maxMb * 1024 * 1024) return `Slika je prevelika. Najvece dozvoljeno je ${maxMb} MB.`;
+  return null;
+}

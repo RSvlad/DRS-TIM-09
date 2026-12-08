@@ -1,0 +1,93 @@
+"""Profil prijavljenog korisnika (ribolovac, autor i administrator): pregled, izmena podataka i slika profila."""
+from flask import jsonify, request
+from sqlalchemy.exc import IntegrityError
+from werkzeug.security import check_password_hash, generate_password_hash
+
+from ...errors import ConflictError, ValidationError
+from ...extensions import db
+from ...models.user import EMAIL_TAKEN, GENDERS, MAX_AGE_YEARS, User
+from ...validation import Choice, Date, Email, Password, String, validate_request
+from ..auth.decorators import current_user, login_required
+from ..uploads import service as uploads
+from . import bp
+from .serializers import profile
+
+WRONG_PASSWORD = "Trenutna lozinka nije ispravna."
+
+# Ista pravila kao pri registraciji. PUT zamenjuje ceo profil, pa su sva polja obavezna.
+PROFILE_SCHEMA = {
+    "first_name": String(max_length=100),
+    "last_name": String(max_length=100),
+    "email": Email(),
+    "birth_date": Date(not_future=True, max_years_ago=MAX_AGE_YEARS),
+    "gender": Choice(GENDERS),
+    "country": String(max_length=100),
+    "street": String(max_length=150),
+    "street_number": String(max_length=20),
+    # Promena lozinke je opciona: `new_password` uz `current_password`.
+    "current_password": Password(required=False, strength=False, min_length=1),
+    "new_password": Password(required=False),
+}
+
+
+@bp.get("/me")
+@login_required
+def get_me():
+    """Podaci profila prijavljenog korisnika: `{user: {...}}`."""
+    return jsonify({"user": profile(current_user())})
+
+
+@bp.put("/me")
+@login_required
+def update_me():
+    """Izmena svih podataka profila. Promena imejla proverava da li je zauzet (409), promena lozinke trazi trenutnu."""
+    user = current_user()
+    data = validate_request(PROFILE_SCHEMA)
+
+    new_password = data.pop("new_password", None)
+    current_password = data.pop("current_password", None)
+    if new_password is not None:
+        if current_password is None:
+            raise ValidationError(details={"current_password": "Unesite trenutnu lozinku."})
+        if not check_password_hash(user.password_hash, current_password):
+            raise ValidationError(details={"current_password": WRONG_PASSWORD})
+        user.password_hash = generate_password_hash(new_password)
+
+    if data["email"] != user.email:
+        taken = User.query.filter(User.email == data["email"], User.id != user.id).first()
+        if taken:
+            raise ConflictError(EMAIL_TAKEN, code="email_taken", details={"email": EMAIL_TAKEN})
+
+    for name, value in data.items():
+        setattr(user, name, value)
+    try:
+        db.session.commit()
+    except IntegrityError:
+        # Istovremena promena na isti imejl: unikatnost garantuje baza.
+        db.session.rollback()
+        raise ConflictError(EMAIL_TAKEN, code="email_taken", details={"email": EMAIL_TAKEN})
+
+    return jsonify({"user": profile(user)})
+
+
+@bp.put("/me/image")
+@login_required
+def set_my_image():
+    """Dodaje ili menja sliku profila: multipart polje `file`. Stara slika se brise."""
+    user = current_user()
+    uploads.set_image(user, request.files.get(uploads.FILE_FIELD), user)
+    db.session.commit()
+    return jsonify({"user": profile(user)})
+
+
+@bp.delete("/me/image")
+@login_required
+def delete_my_image():
+    """Uklanja sliku profila."""
+    user = current_user()
+    old_id = user.image_id
+    user.image_id = None
+    db.session.flush()
+    uploads.delete_image(old_id)
+    db.session.commit()
+    return jsonify({"user": profile(user)})

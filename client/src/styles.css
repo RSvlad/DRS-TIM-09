@@ -114,3 +114,47 @@ button:hover, .button-link:hover { background: var(--primary-dark); }
 .auth-card form button[type="submit"] { width: 100%; }
 .auth-card button:disabled { opacity: 0.6; cursor: not-allowed; }
 .auth-alt { margin-bottom: 0; color: var(--muted); }
+
+/* Profil */
+.session-user { display: flex; align-items: center; gap: 0.5rem; text-decoration: none; }
+.avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+.avatar-large { width: 96px; height: 96px; flex-shrink: 0; }
+.avatar-initials {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2rem;
+  font-weight: 700;
+  color: var(--primary);
+}
+.card {
+  margin-bottom: 1.5rem;
+  padding: 1.5rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.card h2 { margin-top: 0; font-size: 1.2rem; }
+.profile { max-width: 640px; margin: 0 auto; }
+.profile-summary { display: flex; align-items: center; gap: 1.5rem; flex-wrap: wrap; }
+.profile-image { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.profile-image-actions { display: flex; flex-direction: column; align-items: flex-start; gap: 0.4rem; }
+.profile-name { margin: 0; font-size: 1.25rem; font-weight: 700; }
+.profile-meta { margin: 0.25rem 0 0; color: var(--muted); }
+.profile-password {
+  margin: 0 0 1rem;
+  padding: 1rem 1rem 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.profile-password legend { padding: 0 0.4rem; font-weight: 600; }
+.button-secondary { background: var(--surface); color: var(--primary); }
+.button-secondary:hover { background: var(--bg); }
+button:disabled { opacity: 0.6; cursor: not-allowed; }

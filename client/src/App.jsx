@@ -6,6 +6,7 @@ import HomePage from "./pages/HomePage";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import PlaceholderPage from "./pages/PlaceholderPage";
+import ProfilePage from "./pages/ProfilePage";
 import ForbiddenPage from "./pages/ForbiddenPage";
 import NotFoundPage from "./pages/NotFoundPage";
 
@@ -20,7 +21,7 @@ export default function App() {
 
         {/* Samo prijavljeni korisnici */}
         <Route element={<ProtectedRoute />}>
-          <Route path="/profil" element={<PlaceholderPage title="Profil" issue={13} />} />
+          <Route path="/profil" element={<ProfilePage />} />
         </Route>
 
         {/* Samo administrator */}
