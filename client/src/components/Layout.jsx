@@ -27,7 +27,6 @@ export default function Layout() {
             type="button"
             className="theme-toggle"
             onClick={toggleTheme}
-            aria-pressed={theme === "dark"}
           >
             {theme === "dark" ? "Svetli rezim" : "Tamni rezim"}
           </button>
