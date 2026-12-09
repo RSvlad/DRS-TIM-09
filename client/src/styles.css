@@ -180,3 +180,50 @@ button:hover, .button-link:hover { background: var(--primary-dark); }
 .button-secondary { background: var(--surface); color: var(--primary); }
 .button-secondary:hover { background: var(--bg); }
 button:disabled { opacity: 0.6; cursor: not-allowed; }
+
+/* Administracija */
+.admin-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 1rem; padding-bottom: 0.5rem; }
+.admin-filters .field { flex: 1 1 200px; }
+.admin-filter-actions { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
+.admin-count { color: var(--muted); }
+.table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+.table-wrap[aria-busy="true"] { opacity: 0.6; }
+.table { width: 100%; border-collapse: collapse; }
+.table th, .table td { padding: 0.6rem 0.75rem; text-align: left; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.table th { font-size: 0.85rem; color: var(--muted); font-weight: 600; white-space: nowrap; }
+.table tbody tr:last-child td { border-bottom: none; }
+.table-user { display: inline-flex; align-items: center; gap: 0.5rem; white-space: nowrap; }
+.table-email { word-break: break-all; }
+.table-actions { text-align: right; white-space: nowrap; }
+.avatar-small { font-size: 0.8rem; }
+.badge {
+  padding: 0.05rem 0.45rem;
+  border: 1px solid var(--primary);
+  border-radius: 999px;
+  color: var(--primary);
+  font-size: 0.75rem;
+}
+.button-small { padding: 0.25rem 0.65rem; font-size: 0.9rem; }
+.button-danger { background: var(--error); border-color: var(--error); color: #ffffff; }
+.button-danger:hover { background: var(--error); filter: brightness(0.9); }
+:root[data-theme="dark"] .button-danger { color: #10232d; }
+.pagination { display: flex; align-items: center; justify-content: center; gap: 1rem; margin-top: 1rem; }
+.dialog {
+  max-width: 440px;
+  padding: 1.5rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+}
+.dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
+.dialog h2 { margin-top: 0; font-size: 1.2rem; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1.25rem; }
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
