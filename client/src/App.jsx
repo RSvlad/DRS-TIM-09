@@ -7,6 +7,7 @@ import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import PlaceholderPage from "./pages/PlaceholderPage";
 import ProfilePage from "./pages/ProfilePage";
+import AdminRequestsPage from "./pages/AdminRequestsPage";
 import ForbiddenPage from "./pages/ForbiddenPage";
 import NotFoundPage from "./pages/NotFoundPage";
 
@@ -27,6 +28,7 @@ export default function App() {
         {/* Samo administrator */}
         <Route element={<ProtectedRoute roles={[ROLES.ADMINISTRATOR]} />}>
           <Route path="/admin" element={<PlaceholderPage title="Administracija" issue={15} />} />
+          <Route path="/admin/zahtevi" element={<AdminRequestsPage />} />
         </Route>
 
         <Route path="/zabranjeno" element={<ForbiddenPage />} />
