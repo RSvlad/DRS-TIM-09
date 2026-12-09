@@ -1,0 +1,77 @@
+# Provera da se ceo sistem (db, redis, engine, mailer, client) moze izgraditi i pokrenuti.
+# Pokrece se na svaki pull request (i rucno iz kartice Actions).
+name: Docker compose check
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+# Novi push na isti PR prekida prethodnu, zastarelu proveru.
+concurrency:
+  group: docker-check-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  compose-up:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # .env nije u repozitorijumu; pravimo ga iz .env.example sa jednokratnim vrednostima samo za CI.
+      - name: Napravi .env za CI
+        run: |
+          cp .env.example .env
+          {
+            echo "SECRET_KEY=ci-$(openssl rand -hex 16)"
+            echo "JWT_SECRET_KEY=ci-$(openssl rand -hex 16)"
+            echo "DB_PASSWORD=ci-$(openssl rand -hex 16)"
+          } >> .env
+
+      - name: Proveri compose fajl
+        run: docker compose config --quiet
+
+      - name: Build images
+        run: docker compose build
+
+      # --wait ceka da svi kontejneri budu "healthy" (oni sa healthcheck-om) ili "running" (mailer).
+      # Ako neki ne uspe za 5 minuta, korak pada.
+      - name: Pokreni kontejnere
+        run: docker compose up -d --wait --wait-timeout 300
+
+      - name: Smoke test
+        run: |
+          curl --fail --silent --show-error http://localhost:5000/health
+          echo
+          curl --fail --silent --show-error --output /dev/null http://localhost:5173/
+          echo "client OK"
+
+      # restart: unless-stopped moze da sakrije kontejner koji stalno pada; proveravamo da se nijedan nije restartovao.
+      - name: Proveri da nijedan kontejner nije pao
+        run: |
+          sleep 10
+          docker compose ps -a
+          failed=0
+          for id in $(docker compose ps -aq); do
+            name=$(docker inspect -f '{{.Name}}' "$id")
+            state=$(docker inspect -f '{{.State.Status}}' "$id")
+            restarts=$(docker inspect -f '{{.RestartCount}}' "$id")
+            if [ "$state" != "running" ] || [ "$restarts" != "0" ]; then
+              echo "::error::$name: state=$state, restarts=$restarts"
+              failed=1
+            fi
+          done
+          exit $failed
+
+      - name: Logovi kontejnera (pri gresci)
+        if: failure()
+        run: docker compose logs --no-color --timestamps
+
+      - name: Ugasi kontejnere
+        if: always()
+        run: docker compose down -v
