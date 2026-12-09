@@ -10,7 +10,8 @@ class RoleRequestStatus(str, enum.Enum):
 
 
 class RoleRequest(db.Model):
-    """Zahtev ribolovca za ulogu autora. Odluku (odobravanje/odbijanje) donosi administrator (#16).
+    """Zahtev ribolovca za ulogu autora. Odluku (odobravanje/odbijanje) donosi administrator
+    (`modules/role_requests/routes.py`, #16).
 
     Korisnik moze imati najvise jedan zahtev na cekanju (`pending`); to garantuje i parcijalni
     unikatni indeks u bazi, ne samo provera u ruti. Odbijen korisnik moze da posalje novi zahtev,
@@ -41,6 +42,7 @@ class RoleRequest(db.Model):
     decided_at = db.Column(db.DateTime(timezone=True), nullable=True)
 
     user = db.relationship("User", foreign_keys=[user_id], passive_deletes=True)
+    decided_by = db.relationship("User", foreign_keys=[decided_by_id], passive_deletes=True)
 
     __table_args__ = (
         db.Index(
