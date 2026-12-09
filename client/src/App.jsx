@@ -1,12 +1,12 @@
-import { Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
 import Layout from "./components/Layout";
 import ProtectedRoute from "./components/ProtectedRoute";
 import { ROLES } from "./services/config";
 import HomePage from "./pages/HomePage";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
-import PlaceholderPage from "./pages/PlaceholderPage";
 import ProfilePage from "./pages/ProfilePage";
+import AdminUsersPage from "./pages/AdminUsersPage";
 import ForbiddenPage from "./pages/ForbiddenPage";
 import NotFoundPage from "./pages/NotFoundPage";
 
@@ -26,7 +26,9 @@ export default function App() {
 
         {/* Samo administrator */}
         <Route element={<ProtectedRoute roles={[ROLES.ADMINISTRATOR]} />}>
-          <Route path="/admin" element={<PlaceholderPage title="Administracija" issue={15} />} />
+          {/* Za sada samo korisnici; zahtevi za ulogu (#16) i izvestaj (#18) dobijaju svoje podstranice. */}
+          <Route path="/admin" element={<Navigate to="/admin/korisnici" replace />} />
+          <Route path="/admin/korisnici" element={<AdminUsersPage />} />
         </Route>
 
         <Route path="/zabranjeno" element={<ForbiddenPage />} />
