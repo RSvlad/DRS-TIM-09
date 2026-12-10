@@ -10,7 +10,8 @@ class RoleRequestStatus(str, enum.Enum):
 
 
 class RoleRequest(db.Model):
-    """Zahtev ribolovca za ulogu autora. Odluku (odobravanje/odbijanje) donosi administrator (#16).
+    """Zahtev ribolovca za ulogu autora. Odluku (odobravanje/odbijanje) donosi administrator
+    (`modules/role_requests/routes.py`, #16).
 
     Korisnik moze imati najvise jedan zahtev na cekanju (`pending`); to garantuje i parcijalni
     unikatni indeks u bazi, ne samo provera u ruti. Odbijen korisnik moze da posalje novi zahtev,
@@ -44,6 +45,7 @@ class RoleRequest(db.Model):
     # postaje NULL. Zato `User` namerno nema obrnutu relaciju ka zahtevima; ako se doda, mora imati
     # `passive_deletes=True`, inace bi ORM pri brisanju korisnika postavio `user_id = NULL` (NOT NULL greska).
     user = db.relationship("User", foreign_keys=[user_id])
+    decided_by = db.relationship("User", foreign_keys=[decided_by_id])
 
     __table_args__ = (
         db.Index(
