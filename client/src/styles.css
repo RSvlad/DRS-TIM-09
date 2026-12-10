@@ -255,3 +255,17 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
 .badge-rejected { border-color: var(--error); color: var(--error); }
 .request-decision { min-width: 12rem; }
 .request-reason { margin: 0.25rem 0 0; font-size: 0.9rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Zahtevi uzivo preko WebSocket-a (#17) */
+.live-status { flex-basis: 100%; margin: 0 0 0.5rem; font-size: 0.85rem; color: var(--muted); }
+.live-status::before {
+  content: "";
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: 0.4rem;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.live-status-on::before { background: var(--success); }
+.badge-new { border-color: var(--success); color: var(--success); }

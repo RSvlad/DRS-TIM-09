@@ -3,6 +3,7 @@ from flask_jwt_extended import get_jwt
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from ... import realtime
 from ...errors import ConflictError, UnauthorizedError
 from ...extensions import db
 from ...models.user import EMAIL_TAKEN, GENDERS, MAX_AGE_YEARS, Role, User
@@ -90,4 +91,5 @@ def logout():
     """Odjava: token ide na crnu listu do svog isteka, pa vise ne vazi ni na jednom zahtevu. Odgovor 204."""
     claims = get_jwt()
     token_blocklist.revoke(claims["jti"], claims["exp"])
+    realtime.disconnect_token(claims["jti"])  # WebSocket konekcije otvorene ovim tokenom
     return "", 204

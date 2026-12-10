@@ -8,6 +8,7 @@ from .config import load_config
 from .errors import register_error_handlers
 from .extensions import db, jwt, migrate
 from .modules import register_blueprints
+from .realtime import init_realtime
 from .redis_client import init_redis
 
 
@@ -26,6 +27,8 @@ def create_app() -> Flask:
 
     # CORS samo za origin klijenta.
     CORS(app, origins=[app.config["CLIENT_URL"]])
+    # WebSocket (Socket.IO) na istom portu kao REST; vidi app/realtime.py.
+    init_realtime(app)
 
     register_error_handlers(app)
     register_blueprints(app)
