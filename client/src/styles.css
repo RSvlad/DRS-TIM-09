@@ -177,11 +177,22 @@ button:hover, .button-link:hover { background: var(--primary-dark); }
   border-radius: 6px;
 }
 .profile-password legend { padding: 0 0.4rem; font-weight: 600; }
+.request-status {
+  margin: 0 0 1rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--primary);
+  border-radius: 6px;
+}
+.request-status p { margin: 0; }
+.request-status p + p { margin-top: 0.35rem; }
+.request-status-rejected { border-left-color: var(--error); }
+.author-request .profile-meta { margin: 0 0 1rem; }
 .button-secondary { background: var(--surface); color: var(--primary); }
 .button-secondary:hover { background: var(--bg); }
 button:disabled { opacity: 0.6; cursor: not-allowed; }
 
-/* Administracija */
+/* Administracija: zajednicko za stranice korisnika (#15) i zahteva (#16) */
 .admin-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 1rem; padding-bottom: 0.5rem; }
 .admin-filters .field { flex: 1 1 200px; }
 .admin-filter-actions { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
@@ -227,3 +238,20 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/* Zahtevi za ulogu autora (#16) */
+.field textarea {
+  font: inherit;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: inherit;
+  resize: vertical;
+}
+.field textarea[aria-invalid="true"] { border-color: var(--error); }
+.dialog .field { margin-bottom: 0; }
+.badge-approved { border-color: var(--success); color: var(--success); }
+.badge-rejected { border-color: var(--error); color: var(--error); }
+.request-decision { min-width: 12rem; }
+.request-reason { margin: 0.25rem 0 0; font-size: 0.9rem; white-space: pre-wrap; overflow-wrap: anywhere; }

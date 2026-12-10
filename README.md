@@ -54,6 +54,23 @@ zauzet imejl je 409), a lozinku samo uz `current_password` i `new_password`; `PU
 (multipart polje `file`) dodaje ili menja sliku profila, `DELETE /users/me/image` je uklanja. Svi vracaju `{"user": {...}}`.
 `image_url` (putanja `/uploads/<id>` ili `null`) stize i uz prijavu.
 
+Zahtev za ulogu autora (modul `app/modules/role_requests`, kartica na `/profil` za ribolovca): `POST /role-requests`
+salje zahtev (201; samo ribolovac, autor dobija 409 `already_author`, administrator 403). Korisnik moze imati
+najvise jedan zahtev na cekanju (409 `request_pending`, garantuje i parcijalni unikatni indeks u bazi); posle
+odbijanja moze da posalje novi. `GET /role-requests/me` vraca poslednji zahtev ili `null`. Oba vracaju
+`{"request": {"id", "status", "rejection_reason", "created_at", "decided_at"}}`; status je `pending`,
+`approved` ili `rejected`.
+
+Odluka administratora (isti modul, stranica `/admin/zahtevi` u klijentu; sve rute samo za administratora, inace 403):
+`GET /role-requests?status=&page=&per_page=` vraca `{"requests": [...], "page", "per_page", "total", "pages"}`;
+svaki zahtev ima i `user` (podnosilac) i `decided_by` (administrator, `null` dok se ne odluci ili ako mu je nalog
+obrisan). Zahtevi na cekanju idu od najstarijeg, ostali od najnovijeg. `POST /role-requests/<id>/approve` dodeljuje
+korisniku ulogu autora; `POST /role-requests/<id>/reject` sa `{"reason": "..."}` (obavezno, do 1000 karaktera, inace
+422) odbija zahtev. Oba vracaju `{"request": {...}, "email_queued": true|false}`: podnosilac o odluci (uz razlog
+odbijanja) dobija imejl preko mail worker-a, a `false` znaci da Redis nije bio dostupan pa imejl nije poslat (odluka
+je ipak sacuvana). Nepostojeci zahtev je 404 `request_not_found`, vec odlucen 409 `already_decided` (red se
+zakljucava, pa dva administratora ne mogu istovremeno da odluce o istom zahtevu).
+
 Imejl: `send_email_async(to, subject, body)` iz `app/mail` stavlja poruku u red u Redis-u, a salje je zaseban
 worker proces (`pipenv run flask --app wsgi mail-worker` u drugom terminalu; u Docker-u servis `mailer`).
 Bez `SMTP_HOST` poruke se samo ispisuju u log worker-a. Uputstvo i SMTP podesavanja: [docs/imejl.md](docs/imejl.md).

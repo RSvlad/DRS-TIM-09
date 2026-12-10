@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import api from "../services/api";
+import AuthorRequest from "../components/AuthorRequest";
 import FormField from "../components/FormField";
 import { useAuth } from "../hooks/useAuth";
 import { useToast } from "../hooks/useToast";
-import { GENDERS, IMAGE_TYPES, MAX_IMAGE_MB, ROLE_LABELS, assetUrl } from "../services/config";
+import { GENDERS, IMAGE_TYPES, MAX_IMAGE_MB, ROLES, ROLE_LABELS, assetUrl } from "../services/config";
 import * as check from "../services/validation";
 
 const PROFILE_FIELDS = ["first_name", "last_name", "email", "birth_date", "gender", "country", "street", "street_number"];
@@ -244,6 +245,8 @@ export default function ProfilePage() {
           </p>
         </div>
       </div>
+
+      {profile.role === ROLES.RIBOLOVAC && <AuthorRequest onRoleChanged={load} />}
 
       <form className="card" onSubmit={handleSubmit} noValidate>
         <h2>Licni podaci</h2>
