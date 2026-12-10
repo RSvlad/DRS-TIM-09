@@ -1,4 +1,4 @@
-# Ceo sistem: client, engine, mailer, database (PostgreSQL) i redis. Pokretanje: docker compose up --build
+# Ceo sistem: client, engine, mailer, reporter, database (PostgreSQL) i redis. Pokretanje: docker compose up --build
 # Konfiguracija dolazi iskljucivo iz environment promenljivih (fajl .env u korenu, vidi .env.example).
 # DB_HOST i REDIS_HOST se ovde prepisuju na imena servisa; ostalo se uzima iz .env.
 
@@ -109,6 +109,22 @@ services:
     # worker postavi svoj handler (tokom pokretanja) ignorise, pa Docker posle 10 s ubija kontejner.
     init: true
     depends_on:
+      redis:
+        condition: service_healthy
+
+  # Report worker: zaseban proces koji pravi PDF izvestaje za administratora (#18, app/reports).
+  # Isti image kao engine; cita bazu i Redis, a gotov PDF ostavlja u Redis-u odakle ga engine vraca klijentu.
+  reporter:
+    build:
+      context: .
+      dockerfile: docker/engine.Dockerfile
+    restart: unless-stopped
+    environment: *engine-env
+    command: ["flask", "--app", "wsgi", "report-worker"]
+    init: true
+    depends_on:
+      db:
+        condition: service_healthy
       redis:
         condition: service_healthy
 

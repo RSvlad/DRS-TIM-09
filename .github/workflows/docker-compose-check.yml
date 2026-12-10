@@ -1,4 +1,4 @@
-# Provera da se ceo sistem (db, redis, engine, mailer, client) moze izgraditi i pokrenuti.
+# Provera da se ceo sistem (db, redis, engine, mailer, reporter, client) moze izgraditi i pokrenuti.
 # Pokrece se na svaki pull request (i rucno iz kartice Actions).
 name: Docker compose check
 
@@ -39,7 +39,7 @@ jobs:
       - name: Build images
         run: docker compose build
 
-      # --wait ceka da svi kontejneri budu "healthy" (oni sa healthcheck-om) ili "running" (mailer).
+      # --wait ceka da svi kontejneri budu "healthy" (oni sa healthcheck-om) ili "running" (mailer, reporter).
       # Ako neki ne uspe za 5 minuta, korak pada.
       - name: Pokreni kontejnere
         run: docker compose up -d --wait --wait-timeout 300
