@@ -2,89 +2,38 @@
 
 Sve rute su samo za administratora (`role_required`, inace 403).
 
-Brisanje naloga brise i sve sto pripada korisniku preko `ondelete="CASCADE"` u bazi (npr. `images.owner_id`).
-Novi entitet koji pripada korisniku (lokacije, ulovi, komentari, ocene, zahtevi za ulogu...) treba da ima
-spoljni kljuc na `users.id` sa `ondelete="CASCADE"`, inace ce brisanje naloga pasti na spoljnom kljucu.
+Brisanje naloga brise i sve sto pripada korisniku preko `ondelete="CASCADE"` u bazi (npr. `images.owner_id`,
+`role_requests.user_id`). Pravilo za nove modele sa spoljnim kljucem na `users.id` je u `app/models/__init__.py`.
 Token obrisanog korisnika prestaje da vazi odmah: `login_required` ga odbija sa 401 `account_not_found`.
 """
 from __future__ import annotations
 
-from typing import Optional, Tuple
-
-from flask import jsonify, request
+from flask import jsonify
 from sqlalchemy import delete, func, or_
 
-from ...errors import ApiError, ForbiddenError, NotFoundError, ValidationError
+from ...errors import ApiError, ForbiddenError, NotFoundError
 from ...extensions import db
 from ...models.user import Role, User
+from ...validation import DEFAULT_PER_PAGE, PAGINATION, Choice, String, validate_args
 from ..auth import login_attempts
 from ..auth.decorators import current_user, role_required
 from . import bp
 from .serializers import admin_user
 
-DEFAULT_PER_PAGE = 20
-MAX_PER_PAGE = 100
 MAX_QUERY_LENGTH = 100
+
+LIST_ARGS = {
+    **PAGINATION,
+    "role": Choice([r.value for r in Role], required=False),
+    "q": String(required=False, max_length=MAX_QUERY_LENGTH),
+}
 
 USER_NOT_FOUND = "Korisnik ne postoji."
 
 
-def _int_arg(name: str, default: int, min_value: int, max_value: Optional[int] = None) -> int:
-    raw = request.args.get(name)
-    if raw is None or raw == "":
-        return default
-    try:
-        value = int(raw)
-    except ValueError:
-        raise ValueError("Vrednost mora biti ceo broj.")
-    if value < min_value:
-        raise ValueError("Vrednost ne moze biti manja od {}.".format(min_value))
-    if max_value is not None and value > max_value:
-        raise ValueError("Vrednost ne moze biti veca od {}.".format(max_value))
-    return value
-
-
-def _role_arg() -> Optional[Role]:
-    raw = request.args.get("role")
-    if not raw:
-        return None
-    try:
-        return Role(raw)
-    except ValueError:
-        raise ValueError("Dozvoljene vrednosti: {}.".format(", ".join(r.value for r in Role)))
-
-
-def _search_arg() -> Optional[str]:
-    raw = (request.args.get("q") or "").strip()
-    if not raw:
-        return None
-    if len(raw) > MAX_QUERY_LENGTH:
-        raise ValueError("Vrednost moze imati najvise {} karaktera.".format(MAX_QUERY_LENGTH))
-    return raw
-
-
-def _list_args() -> Tuple[int, int, Optional[Role], Optional[str]]:
-    """Parametri liste iz query stringa; sve greske odjednom kao 422 sa porukom po parametru."""
-    parsers = {
-        "page": lambda: _int_arg("page", 1, 1),
-        "per_page": lambda: _int_arg("per_page", DEFAULT_PER_PAGE, 1, MAX_PER_PAGE),
-        "role": _role_arg,
-        "q": _search_arg,
-    }
-    values, errors = {}, {}
-    for name, parse in parsers.items():
-        try:
-            values[name] = parse()
-        except ValueError as exc:
-            errors[name] = str(exc)
-    if errors:
-        raise ValidationError(details=errors)
-    return values["page"], values["per_page"], values["role"], values["q"]
-
-
 def _like_pattern(text: str) -> str:
-    """Tekst pretrage kao LIKE obrazac: `%`, `_` i `\` iz unosa se traze doslovno."""
-    escaped = text.replace("\\", "\\\\").replace("%", "\%").replace("_", "\_")
+    """Tekst pretrage kao LIKE obrazac: `%`, `_` i obrnuta kosa crta iz unosa se traze doslovno."""
+    escaped = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
     return "%{}%".format(escaped)
 
 
@@ -97,7 +46,10 @@ def list_users():
     administrator), `q` (deo imena, prezimena, punog imena ili imejla, bez obzira na velika i mala slova).
     Odgovor: `{users: [...], page, per_page, total, pages}`. Strana posle poslednje vraca praznu listu.
     """
-    page, per_page, role, search = _list_args()
+    args = validate_args(LIST_ARGS)
+    page, per_page = args.get("page", 1), args.get("per_page", DEFAULT_PER_PAGE)
+    role = Role(args["role"]) if "role" in args else None
+    search = args.get("q")
 
     query = User.query
     if role is not None:

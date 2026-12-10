@@ -14,6 +14,14 @@ Upotreba u ruti:
 `validate_request` cita JSON telo, proverava sva polja i vraca ociscene vrednosti
 (samo polja iz seme; nepoznata polja se ignorisu). Neobavezno polje koje nije poslato
 ne ulazi u rezultat. Ako ima gresaka baca `ValidationError` (HTTP 422) sa porukom po polju.
+
+Parametri iz query stringa (liste sa paginacijom i filterima) idu kroz `validate_args`, isto po semi.
+Vrednosti u query stringu su uvek tekst, pa se za brojeve koristi `QueryInteger`:
+
+    from app.validation import DEFAULT_PER_PAGE, PAGINATION, Choice, validate_args
+
+    args = validate_args({**PAGINATION, "status": Choice(["pending", "approved"], required=False)})
+    page, per_page = args.get("page", 1), args.get("per_page", DEFAULT_PER_PAGE)
 """
 from __future__ import annotations
 
@@ -111,6 +119,18 @@ class Integer(Field):
         return value
 
 
+class QueryInteger(Integer):
+    """Ceo broj iz query stringa (`?page=2`): tekst se pretvara u broj, pa vaze ista ogranicenja kao za `Integer`."""
+
+    def clean(self, value: Any) -> int:
+        if isinstance(value, str):
+            try:
+                value = int(value.strip())
+            except ValueError:
+                raise ValueError("Vrednost mora biti ceo broj.")
+        return super().clean(value)
+
+
 class Date(Field):
     """Datum u formatu YYYY-MM-DD."""
 
@@ -172,3 +192,18 @@ def validate(data: Any, schema: Mapping[str, Field]) -> Dict[str, Any]:
 
 def validate_request(schema: Mapping[str, Field]) -> Dict[str, Any]:
     return validate(request.get_json(silent=True), schema)
+
+
+def validate_args(schema: Mapping[str, Field]) -> Dict[str, Any]:
+    """Kao `validate_request`, ali za query string. Za ponovljen parametar uzima se prva vrednost."""
+    return validate(request.args.to_dict(), schema)
+
+
+# Paginacija lista: `page` od 1, `per_page` od 1 do MAX_PER_PAGE. Oba su opciona (podrazumevano 1 i DEFAULT_PER_PAGE);
+# strana posle poslednje nije greska, vraca praznu listu.
+DEFAULT_PER_PAGE = 20
+MAX_PER_PAGE = 100
+PAGINATION = {
+    "page": QueryInteger(required=False, min_value=1),
+    "per_page": QueryInteger(required=False, min_value=1, max_value=MAX_PER_PAGE),
+}

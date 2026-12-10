@@ -8,18 +8,18 @@ u `create_request`.
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Optional, Tuple
+from typing import Optional
 
-from flask import jsonify, request
+from flask import jsonify
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import joinedload
 
-from ...errors import ConflictError, ForbiddenError, NotFoundError, ValidationError
+from ...errors import ConflictError, ForbiddenError, NotFoundError
 from ...extensions import db
 from ...mail import send_email_async
 from ...models.role_request import RoleRequest, RoleRequestStatus
 from ...models.user import Role
-from ...validation import String, validate_request
+from ...validation import DEFAULT_PER_PAGE, PAGINATION, Choice, String, validate_args, validate_request
 from ..auth.decorators import current_user, login_required, role_required
 from . import bp
 from .serializers import admin_role_request, role_request
@@ -30,8 +30,7 @@ ONLY_RIBOLOVAC = "Zahtev za ulogu autora moze da posalje samo ribolovac."
 REQUEST_NOT_FOUND = "Zahtev ne postoji."
 ALREADY_DECIDED = "O ovom zahtevu je vec odluceno."
 
-DEFAULT_PER_PAGE = 20
-MAX_PER_PAGE = 100
+LIST_ARGS = {**PAGINATION, "status": Choice([s.value for s in RoleRequestStatus], required=False)}
 MAX_REASON_LENGTH = 1000
 
 
@@ -80,49 +79,6 @@ def create_request():
 # --- Administrator (#16) ---------------------------------------------------------------------------------------
 
 
-def _int_arg(name: str, default: int, min_value: int, max_value: Optional[int] = None) -> int:
-    raw = request.args.get(name)
-    if raw is None or raw == "":
-        return default
-    try:
-        value = int(raw)
-    except ValueError:
-        raise ValueError("Vrednost mora biti ceo broj.")
-    if value < min_value:
-        raise ValueError("Vrednost ne moze biti manja od {}.".format(min_value))
-    if max_value is not None and value > max_value:
-        raise ValueError("Vrednost ne moze biti veca od {}.".format(max_value))
-    return value
-
-
-def _status_arg() -> Optional[RoleRequestStatus]:
-    raw = request.args.get("status")
-    if not raw:
-        return None
-    try:
-        return RoleRequestStatus(raw)
-    except ValueError:
-        raise ValueError("Dozvoljene vrednosti: {}.".format(", ".join(s.value for s in RoleRequestStatus)))
-
-
-def _list_args() -> Tuple[int, int, Optional[RoleRequestStatus]]:
-    """Parametri liste iz query stringa; sve greske odjednom kao 422 sa porukom po parametru."""
-    parsers = {
-        "page": lambda: _int_arg("page", 1, 1),
-        "per_page": lambda: _int_arg("per_page", DEFAULT_PER_PAGE, 1, MAX_PER_PAGE),
-        "status": _status_arg,
-    }
-    values, errors = {}, {}
-    for name, parse in parsers.items():
-        try:
-            values[name] = parse()
-        except ValueError as exc:
-            errors[name] = str(exc)
-    if errors:
-        raise ValidationError(details=errors)
-    return values["page"], values["per_page"], values["status"]
-
-
 @bp.get("")
 @role_required(Role.ADMINISTRATOR)
 def list_requests():
@@ -132,7 +88,9 @@ def list_requests():
     `per_page` (1-100, podrazumevano 20). Zahtevi na cekanju idu od najstarijeg (redom kojim su stigli),
     ostali od najnovijeg. Odgovor: `{requests: [...], page, per_page, total, pages}`.
     """
-    page, per_page, status = _list_args()
+    args = validate_args(LIST_ARGS)
+    page, per_page = args.get("page", 1), args.get("per_page", DEFAULT_PER_PAGE)
+    status = RoleRequestStatus(args["status"]) if "status" in args else None
 
     query = RoleRequest.query.options(joinedload(RoleRequest.user), joinedload(RoleRequest.decided_by))
     if status is not None:
