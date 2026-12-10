@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import api from "../services/api";
 import FormField from "../components/FormField";
-import { useAuth } from "../hooks/useAuth";
 import { useSocketConnected, useSocketEvent } from "../hooks/useSocketEvent";
 import { useToast } from "../hooks/useToast";
 import { ROLE_REQUEST_STATUS } from "../services/config";
@@ -134,7 +133,6 @@ function DecisionDialog({ decision, busy, error, onCancel, onConfirm }) {
  */
 export default function AdminRequestsPage() {
   const toast = useToast();
-  const { user: me } = useAuth();
   const live = useSocketConnected();
   const [searchParams, setSearchParams] = useSearchParams();
   const { page, status } = readParams(searchParams);
@@ -147,6 +145,9 @@ export default function AdminRequestsPage() {
   const [decisionError, setDecisionError] = useState(null);
   const [newIds, setNewIds] = useState(() => new Set()); // zahtevi koji su stigli dok je stranica otvorena
   const loadId = useRef(0);
+  // Zahtev o kom je odluceno u ovoj kartici: njegov dogadjaj vec obradjuje confirmDecision. Ostale kartice
+  // (i istog administratora) ga obradjuju normalno.
+  const ownDecisionId = useRef(null);
 
   const load = useCallback(async () => {
     const id = ++loadId.current; // odgovor starijeg zahteva ne prepisuje noviji
@@ -191,8 +192,7 @@ export default function AdminRequestsPage() {
   });
 
   useSocketEvent("role_request_decided", ({ request }) => {
-    // Sopstvenu odluku vec obradjuje confirmDecision.
-    if (request.decided_by && me && request.decided_by.id === me.id) return;
+    if (request.id === ownDecisionId.current) return;
     if (decision && decision.request.id === request.id && !deciding) {
       setDecision(null);
       const verb = request.status === ROLE_REQUEST_STATUS.APPROVED ? "odobrio" : "odbio";
@@ -224,6 +224,7 @@ export default function AdminRequestsPage() {
 
   const confirmDecision = async (reason) => {
     const { action, request } = decision;
+    ownDecisionId.current = request.id;
     setDeciding(true);
     setDecisionError(null);
     try {
