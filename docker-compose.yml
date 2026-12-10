@@ -120,7 +120,7 @@ services:
         # Adresa engine-a kako je vidi pregledac; ugradjuje se pri build-u.
         VITE_API_URL: ${VITE_API_URL:-http://localhost:5000}
         VITE_WS_URL: ${VITE_WS_URL:-}
-        VITE_WS_ENABLED: ${VITE_WS_ENABLED:-false}
+        VITE_WS_ENABLED: ${VITE_WS_ENABLED:-true}
     restart: unless-stopped
     ports:
       - "${CLIENT_PORT:-5173}:80"

@@ -71,6 +71,15 @@ odbijanja) dobija imejl preko mail worker-a, a `false` znaci da Redis nije bio d
 je ipak sacuvana). Nepostojeci zahtev je 404 `request_not_found`, vec odlucen 409 `already_decided` (red se
 zakljucava, pa dva administratora ne mogu istovremeno da odluce o istom zahtevu).
 
+Real-time (WebSocket, `app/realtime.py`, #17): Flask-SocketIO na istom portu kao REST. Klijent se povezuje posle
+prijave i salje token (`auth: {token}`); server ga proverava kao REST rute (istek, crna lista, postojanje naloga)
+i odbija konekciju sa istim kodom greske. Svaka konekcija je u sobi `user:<id>`, administratori i u `admins`.
+Konekcija se zatvara kada token istekne, posle odjave i posle brisanja naloga. Administratori dobijaju
+`role_request_created` (nov zahtev) i `role_request_decided` (odluka drugog administratora), oba sa
+`{"request": {...}}` kao u `GET /role-requests`, pa se stranica `/admin/zahtevi` azurira bez osvezavanja.
+Slanje iz novih modula (npr. obavestenja o ulovu, #30): `realtime.emit_to_user(user_id, dogadjaj, podaci)` ili
+`realtime.emit_to_admins(...)`, posle `db.session.commit()`; u klijentu `useSocketEvent(dogadjaj, handler)`.
+
 Imejl: `send_email_async(to, subject, body)` iz `app/mail` stavlja poruku u red u Redis-u, a salje je zaseban
 worker proces (`pipenv run flask --app wsgi mail-worker` u drugom terminalu; u Docker-u servis `mailer`).
 Bez `SMTP_HOST` poruke se samo ispisuju u log worker-a. Uputstvo i SMTP podesavanja: [docs/imejl.md](docs/imejl.md).
@@ -100,7 +109,7 @@ docker compose up --build
   `VITE_API_URL` i `VITE_WS_URL`). `DB_PORT` i `REDIS_PORT` su portovi na kojima baza i Redis slusaju u kontejneru.
   Opciona `REDIS_PASSWORD` stavlja lozinku na Redis (i u kontejneru i u engine-u); prazna znaci bez lozinke.
 - `VITE_API_URL`, `VITE_WS_URL` i `VITE_WS_ENABLED` se ugradjuju u client pri build-u, pa posle izmene treba
-  `docker compose up --build`. `VITE_WS_ENABLED` je `false` dok engine nema Socket.IO server (#17/#30).
+  `docker compose up --build`. `VITE_WS_ENABLED=false` iskljucuje WebSocket u klijentu (podrazumevano ukljucen).
 - Baza nije izlozena na host; za pristup: `docker compose exec db psql -p <DB_PORT> -U <DB_USER> <DB_NAME>`.
 - Podela na vise racunara (podaci / engine / client): [docs/vise-racunara.md](docs/vise-racunara.md).
 - Test podaci i nalozi (`docker compose exec engine flask --app wsgi seed`): [docs/test-nalozi.md](docs/test-nalozi.md).
