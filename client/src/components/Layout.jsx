@@ -22,6 +22,7 @@ export default function Layout() {
           {isAuthenticated && <NavLink to="/profil">Profil</NavLink>}
           {role === ROLES.ADMINISTRATOR && <NavLink to="/admin" end>Administracija</NavLink>}
           {role === ROLES.ADMINISTRATOR && <NavLink to="/admin/zahtevi">Zahtevi</NavLink>}
+          {role === ROLES.ADMINISTRATOR && <NavLink to="/admin/pregled">Pregled</NavLink>}
         </nav>
         <div className="session">
           <button

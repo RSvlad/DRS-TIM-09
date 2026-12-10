@@ -269,3 +269,18 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
 }
 .live-status-on::before { background: var(--success); }
 .badge-new { border-color: var(--success); color: var(--success); }
+
+/* Pregled platforme i PDF izvestaj (#18) */
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+.stat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 1rem 1.25rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.stat-label { font-size: 0.85rem; color: var(--muted); font-weight: 600; }
+.stat-value { font-size: 1.9rem; font-weight: 700; color: var(--primary); line-height: 1.1; }
+.report-intro { margin-bottom: 1rem; }

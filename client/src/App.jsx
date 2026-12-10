@@ -8,6 +8,7 @@ import RegisterPage from "./pages/RegisterPage";
 import ProfilePage from "./pages/ProfilePage";
 import AdminUsersPage from "./pages/AdminUsersPage";
 import AdminRequestsPage from "./pages/AdminRequestsPage";
+import AdminOverviewPage from "./pages/AdminOverviewPage";
 import ForbiddenPage from "./pages/ForbiddenPage";
 import NotFoundPage from "./pages/NotFoundPage";
 
@@ -29,6 +30,7 @@ export default function App() {
         <Route element={<ProtectedRoute roles={[ROLES.ADMINISTRATOR]} />}>
           <Route path="/admin" element={<AdminUsersPage />} />
           <Route path="/admin/zahtevi" element={<AdminRequestsPage />} />
+          <Route path="/admin/pregled" element={<AdminOverviewPage />} />
         </Route>
 
         <Route path="/zabranjeno" element={<ForbiddenPage />} />
