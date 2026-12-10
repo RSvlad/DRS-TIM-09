@@ -84,6 +84,19 @@ Imejl: `send_email_async(to, subject, body)` iz `app/mail` stavlja poruku u red 
 worker proces (`pipenv run flask --app wsgi mail-worker` u drugom terminalu; u Docker-u servis `mailer`).
 Bez `SMTP_HOST` poruke se samo ispisuju u log worker-a. Uputstvo i SMTP podesavanja: [docs/imejl.md](docs/imejl.md).
 
+Administratorski pregled i PDF izvestaj (`app/reports`, ruta `app/modules/admin/report_routes.py`, stranica
+`/admin/pregled` u klijentu, #18; sve rute samo za administratora, inace 403): `GET /admin/stats` vraca
+`{"users": {"ribolovac", "autor", "administrator", "total"}, "locations": {"total"}}`, gde je `users.total` broj
+autora i ribolovaca. `POST /admin/reports` stavlja izvestaj u red u Redis-u i odmah vraca 202
+`{"report": {"id", "status", "created_at", "finished_at", "error"}}` (Redis nedostupan: 503). PDF pravi zaseban
+worker proces (`pipenv run flask --app wsgi report-worker`; u Docker-u servis `reporter`): cita bazu, pravi PDF
+(reportlab) i ostavlja ga u Redis-u. `GET /admin/reports/<id>` vraca stanje (`queued`, `running`, `done`,
+`failed`), a `GET /admin/reports/<id>/pdf` gotov PDF (409 `report_not_ready` dok nije gotov, 404 `report_not_found`
+za nepostojeci ili istekao). Posao i PDF isticu posle sat vremena. Izvestaj sadrzi broj korisnika i lokacija, top
+pet autora po prosecnoj oceni lokacija, najcesce ulovljenu vrstu ribe i ukupan broj ulova; podaci o lokacijama,
+ocenama i ulovima se popunjavaju u `app/reports/stats.py` kada ti modeli postoje (#19, #21, #27), a do tada
+pregled i PDF pisu da jos nisu dostupni (`null` u odgovoru).
+
 Client (nakon sto je zadatak #6 zavrsen):
 
 ```
@@ -92,7 +105,7 @@ npm install
 npm run dev
 ```
 
-Ceo sistem jednom komandom (client, engine, mail worker, PostgreSQL i Redis, svaki u svom kontejneru):
+Ceo sistem jednom komandom (client, engine, mail worker, report worker, PostgreSQL i Redis, svaki u svom kontejneru):
 
 ```
 cp .env.example .env        # jednom; popuniti SECRET_KEY, JWT_SECRET_KEY i DB_PASSWORD
