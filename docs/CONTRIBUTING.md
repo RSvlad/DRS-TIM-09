@@ -17,6 +17,13 @@
 
 Kratke, u imperativu, sa brojem issue-a, npr. `Dodaj ocenjivanje lokacija (#21)`.
 
+## Modeli koji pripadaju korisniku
+
+Administrator moze da obrise korisnicki nalog, pa svaki spoljni kljuc na `users.id` mora imati `ondelete`:
+`"CASCADE"` za podatke koji pripadaju korisniku (lokacije, ulovi, komentari, ocene...), `"SET NULL"` (uz
+`nullable=True`) za kolone koje samo pamte ko je nesto uradio. Bez toga brisanje naloga pada. Detalji i
+primeri su u `engine/app/models/__init__.py`.
+
 ## Tajne
 
 Lozinke, kljucevi i tokeni se nikada ne commit-uju. Konfiguracija ide u `.env` (vidi `.env.example`).

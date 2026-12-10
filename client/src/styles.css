@@ -192,7 +192,7 @@ button:hover, .button-link:hover { background: var(--primary-dark); }
 .button-secondary:hover { background: var(--bg); }
 button:disabled { opacity: 0.6; cursor: not-allowed; }
 
-/* Administracija (zajednicki deo je isti kao na stranici korisnika, #15) */
+/* Administracija: zajednicko za stranice korisnika (#15) i zahteva (#16) */
 .admin-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 1rem; padding-bottom: 0.5rem; }
 .admin-filters .field { flex: 1 1 200px; }
 .admin-filter-actions { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
@@ -203,8 +203,10 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
 .table th, .table td { padding: 0.6rem 0.75rem; text-align: left; border-bottom: 1px solid var(--border); vertical-align: middle; }
 .table th { font-size: 0.85rem; color: var(--muted); font-weight: 600; white-space: nowrap; }
 .table tbody tr:last-child td { border-bottom: none; }
+.table-user { display: inline-flex; align-items: center; gap: 0.5rem; white-space: nowrap; }
 .table-email { word-break: break-all; }
 .table-actions { text-align: right; white-space: nowrap; }
+.avatar-small { font-size: 0.8rem; }
 .badge {
   padding: 0.05rem 0.45rem;
   border: 1px solid var(--primary);
