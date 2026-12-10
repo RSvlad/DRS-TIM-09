@@ -41,8 +41,11 @@ class RoleRequest(db.Model):
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, server_default=db.func.now())
     decided_at = db.Column(db.DateTime(timezone=True), nullable=True)
 
-    user = db.relationship("User", foreign_keys=[user_id], passive_deletes=True)
-    decided_by = db.relationship("User", foreign_keys=[decided_by_id], passive_deletes=True)
+    # Brisanje naloga (#15): zahteve korisnika brise baza (`ON DELETE CASCADE` na `user_id`), a `decided_by_id`
+    # postaje NULL. Zato `User` namerno nema obrnutu relaciju ka zahtevima; ako se doda, mora imati
+    # `passive_deletes=True`, inace bi ORM pri brisanju korisnika postavio `user_id = NULL` (NOT NULL greska).
+    user = db.relationship("User", foreign_keys=[user_id])
+    decided_by = db.relationship("User", foreign_keys=[decided_by_id])
 
     __table_args__ = (
         db.Index(

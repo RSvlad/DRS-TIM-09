@@ -9,7 +9,8 @@ function formatDateTime(iso) {
 
 /**
  * Zahtev za ulogu autora (#14), na profilu ribolovca: slanje zahteva i status poslednjeg zahteva.
- * `onRoleChanged` ponovo ucitava profil kada server javi da je korisnik vec autor (npr. odobreno u drugom tabu).
+ * `onRoleChanged` (async) ponovo ucitava profil kada je korisnik u medjuvremenu postao autor: server pri slanju
+ * vrati `already_author` ili je poslednji zahtev `approved`. Profil sa ulogom autora vise ne prikazuje ovu karticu.
  */
 export default function AuthorRequest({ onRoleChanged }) {
   const toast = useToast();
@@ -22,10 +23,12 @@ export default function AuthorRequest({ onRoleChanged }) {
     try {
       const { data } = await api.get("/role-requests/me");
       setRequest(data.request);
+      // Zahtev je odobren posle ucitavanja profila: profil sa novom ulogom vise ne prikazuje ovu karticu.
+      if (data.request?.status === ROLE_REQUEST_STATUS.APPROVED) await onRoleChanged();
     } catch (err) {
       if (err.status !== 401) setError(err.message);
     }
-  }, []);
+  }, [onRoleChanged]);
 
   useEffect(() => {
     load();
@@ -40,9 +43,13 @@ export default function AuthorRequest({ onRoleChanged }) {
       toast.success("Zahtev za ulogu autora je poslat.");
     } catch (err) {
       if (err.code === "request_pending") {
-        await load(); // zahtev je vec poslat (npr. iz drugog taba): prikazi njegov status
-      } else if (err.code === "already_author") {
-        onRoleChanged();
+        await load(); // zahtev je vec poslat (npr. iz drugog taba): status je dovoljan, bez poruke o gresci
+        return;
+      }
+      if (err.code === "already_author") {
+        toast.info(err.message);
+        await onRoleChanged(); // dugme ostaje onemoguceno dok profil sa novom ulogom ne ukloni karticu
+        return;
       }
       setError(err.message);
     } finally {
