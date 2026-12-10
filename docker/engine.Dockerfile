@@ -7,6 +7,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
+# Font sa nasim slovima za PDF izvestaj (app/reports/pdf.py).
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends fonts-dejavu-core \
+    && rm -rf /var/lib/apt/lists/*
+
 # Zavisnosti tacno po Pipfile.lock (--deploy prekida build ako lock nije u skladu sa Pipfile).
 COPY engine/Pipfile engine/Pipfile.lock ./
 RUN pip install pipenv \

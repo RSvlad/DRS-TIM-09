@@ -29,9 +29,19 @@ export class ApiError extends Error {
   }
 }
 
+/** Uz `responseType: "blob"` (npr. preuzimanje PDF-a) i greska stize kao Blob; JSON greske se cita iz njega. */
+async function readBlobError(data) {
+  if (!(data instanceof Blob) || !data.type.includes("json")) return data;
+  try {
+    return JSON.parse(await data.text());
+  } catch {
+    return null;
+  }
+}
+
 api.interceptors.response.use(
   (response) => response,
-  (error) => {
+  async (error) => {
     if (!error.response) {
       const timedOut = error.code === "ECONNABORTED";
       return Promise.reject(
@@ -43,7 +53,8 @@ api.interceptors.response.use(
         })
       );
     }
-    const { status, data } = error.response;
+    const { status } = error.response;
+    const data = await readBlobError(error.response.data);
     const body = data && data.error ? data.error : {};
     // 401 uz poslat token = sesija je istekla. 401 bez tokena (npr. pogresna lozinka pri prijavi) je obicna greska.
     // Zahtev sa `skipSessionExpired` (odjava) sam obradjuje 401, pa nema poruke o isteklom sesiji.

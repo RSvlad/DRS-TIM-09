@@ -38,4 +38,7 @@ def create_app() -> Flask:
 
     from .mail.worker import register_mail_commands
     register_mail_commands(app)
+
+    from .reports.worker import register_report_commands
+    register_report_commands(app)
     return app
