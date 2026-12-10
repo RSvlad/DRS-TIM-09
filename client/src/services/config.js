@@ -16,6 +16,13 @@ export const ROLE_LABELS = {
   [ROLES.ADMINISTRATOR]: "Administrator",
 };
 
+// Status zahteva za ulogu autora, kao RoleRequestStatus u engine-u (engine/app/models/role_request.py).
+export const ROLE_REQUEST_STATUS = {
+  PENDING: "pending",
+  APPROVED: "approved",
+  REJECTED: "rejected",
+};
+
 // Pol, kao GENDERS u engine-u (engine/app/models/user.py).
 export const GENDERS = [
   { value: "muski", label: "Muski" },

@@ -20,7 +20,8 @@ export default function Layout() {
         <nav className="nav" aria-label="Glavna navigacija">
           <NavLink to="/" end>Pocetna</NavLink>
           {isAuthenticated && <NavLink to="/profil">Profil</NavLink>}
-          {role === ROLES.ADMINISTRATOR && <NavLink to="/admin">Administracija</NavLink>}
+          {role === ROLES.ADMINISTRATOR && <NavLink to="/admin" end>Administracija</NavLink>}
+          {role === ROLES.ADMINISTRATOR && <NavLink to="/admin/zahtevi">Zahtevi</NavLink>}
         </nav>
         <div className="session">
           <button
