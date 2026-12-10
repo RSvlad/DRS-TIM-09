@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import api from "../services/api";
 import FormField from "../components/FormField";
+import { useAuth } from "../hooks/useAuth";
+import { useSocketConnected, useSocketEvent } from "../hooks/useSocketEvent";
 import { useToast } from "../hooks/useToast";
 import { ROLE_REQUEST_STATUS } from "../services/config";
 import * as check from "../services/validation";
@@ -126,9 +128,14 @@ function DecisionDialog({ decision, busy, error, onCancel, onConfirm }) {
   );
 }
 
-/** Administrator: zahtevi za ulogu autora (#16), odobravanje i odbijanje uz razlog. */
+/**
+ * Administrator: zahtevi za ulogu autora (#16), odobravanje i odbijanje uz razlog.
+ * Novi zahtevi i odluke drugih administratora stizu preko WebSocket-a (#17), bez rucnog osvezavanja.
+ */
 export default function AdminRequestsPage() {
   const toast = useToast();
+  const { user: me } = useAuth();
+  const live = useSocketConnected();
   const [searchParams, setSearchParams] = useSearchParams();
   const { page, status } = readParams(searchParams);
 
@@ -138,6 +145,7 @@ export default function AdminRequestsPage() {
   const [decision, setDecision] = useState(null); // {action, request}
   const [deciding, setDeciding] = useState(false);
   const [decisionError, setDecisionError] = useState(null);
+  const [newIds, setNewIds] = useState(() => new Set()); // zahtevi koji su stigli dok je stranica otvorena
   const loadId = useRef(0);
 
   const load = useCallback(async () => {
@@ -171,6 +179,31 @@ export default function AdminRequestsPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  // --- WebSocket (#17) ---
+  // Lista se ponovo ucitava sa servera (a ne dopunjuje lokalno), da strane, ukupan broj i redosled ostanu tacni.
+  const showsPending = status === ROLE_REQUEST_STATUS.PENDING || status === ALL;
+
+  useSocketEvent("role_request_created", ({ request }) => {
+    toast.info(`Nov zahtev za ulogu autora: ${fullName(request.user)}.`);
+    setNewIds((current) => new Set(current).add(request.id));
+    if (showsPending) load();
+  });
+
+  useSocketEvent("role_request_decided", ({ request }) => {
+    // Sopstvenu odluku vec obradjuje confirmDecision.
+    if (request.decided_by && me && request.decided_by.id === me.id) return;
+    if (decision && decision.request.id === request.id && !deciding) {
+      setDecision(null);
+      const verb = request.status === ROLE_REQUEST_STATUS.APPROVED ? "odobrio" : "odbio";
+      const who = request.decided_by ? fullName(request.decided_by) : "Drugi administrator";
+      toast.info(`${who} je vec ${verb} zahtev korisnika ${fullName(request.user)}.`);
+    }
+    load();
+  });
+
+  // Posle prekida veze mogu da nedostaju dogadjaji, pa se lista osvezava pri ponovnom povezivanju.
+  useSocketEvent("connect", () => load());
 
   function updateParams(changes) {
     const next = { page, status, ...changes };
@@ -236,6 +269,9 @@ export default function AdminRequestsPage() {
         <div className="admin-filter-actions">
           <button type="button" className="button-secondary" onClick={load} disabled={loading}>Osvezi</button>
         </div>
+        <p className={`live-status${live ? " live-status-on" : ""}`} role="status">
+          {live ? "Novi zahtevi se prikazuju automatski." : "Automatsko azuriranje nije dostupno; koristite Osvezi."}
+        </p>
       </div>
 
       {loadError && (
@@ -273,7 +309,12 @@ export default function AdminRequestsPage() {
                     <tr key={r.id}>
                       <td>{fullName(r.user)}</td>
                       <td className="table-email">{r.user?.email}</td>
-                      <td>{formatDateTime(r.created_at)}</td>
+                      <td>
+                        {formatDateTime(r.created_at)}
+                        {newIds.has(r.id) && r.status === ROLE_REQUEST_STATUS.PENDING && (
+                          <> <span className="badge badge-new">Novo</span></>
+                        )}
+                      </td>
                       {showDecidedColumns && (
                         <td>
                           <span className={`badge badge-${r.status}`}>{STATUS_LABELS[r.status] || r.status}</span>
