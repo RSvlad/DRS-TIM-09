@@ -22,6 +22,7 @@ Za vise procesa engine-a potrebni su `message_queue` (Redis) u `init_realtime` i
 """
 from __future__ import annotations
 
+import logging
 import threading
 import time
 from typing import Any, Dict, Optional
@@ -35,6 +36,7 @@ from .errors import ApiError
 from .extensions import db
 
 socketio = SocketIO()
+logger = logging.getLogger(__name__)
 
 ADMINS_ROOM = "admins"
 NAMESPACE = "/"
@@ -106,7 +108,13 @@ def _close_expired_loop() -> None:
         with _lock:
             expired = [sid for sid, exp in _expires_at.items() if exp <= now]
         for sid in expired:
-            socketio.server.disconnect(sid, namespace=NAMESPACE)
+            # Greska za jednu konekciju (npr. upravo se sama zatvorila) ne sme da zaustavi proveru za ostale.
+            try:
+                socketio.server.disconnect(sid, namespace=NAMESPACE)
+            except Exception:  # noqa: BLE001
+                logger.exception("Zatvaranje WebSocket konekcije %s posle isteka tokena nije uspelo.", sid)
+                with _lock:
+                    _expires_at.pop(sid, None)
 
 
 def _start_reaper() -> None:
