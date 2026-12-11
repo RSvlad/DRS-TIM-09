@@ -131,6 +131,53 @@ class QueryInteger(Integer):
         return super().clean(value)
 
 
+class Float(Field):
+    """Decimalni broj (prihvata i ceo broj iz JSON-a, npr. 45 ili 45.25)."""
+
+    def __init__(self, required: bool = True, min_value: float = None, max_value: float = None) -> None:
+        super().__init__(required)
+        self.min_value = min_value
+        self.max_value = max_value
+
+    def clean(self, value: Any) -> float:
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ValueError("Vrednost mora biti broj.")
+        value = float(value)
+        if self.min_value is not None and value < self.min_value:
+            raise ValueError("Vrednost ne moze biti manja od {}.".format(self.min_value))
+        if self.max_value is not None and value > self.max_value:
+            raise ValueError("Vrednost ne moze biti veca od {}.".format(self.max_value))
+        return value
+
+
+class Boolean(Field):
+    """Samo JSON true/false (ne "true", 1 i slicno)."""
+
+    def clean(self, value: Any) -> bool:
+        if not isinstance(value, bool):
+            raise ValueError("Vrednost mora biti true ili false.")
+        return value
+
+
+class IntegerList(Field):
+    """Lista celih brojeva (npr. id-jevi vrsta riba). Duplikati se uklanjaju, redosled ostaje."""
+
+    def __init__(self, required: bool = True, min_items: int = 1, max_items: int = 20) -> None:
+        super().__init__(required)
+        self.min_items = min_items
+        self.max_items = max_items
+
+    def clean(self, value: Any) -> list:
+        if not isinstance(value, list) or any(isinstance(v, bool) or not isinstance(v, int) for v in value):
+            raise ValueError("Vrednost mora biti lista celih brojeva.")
+        unique = list(dict.fromkeys(value))
+        if len(unique) < self.min_items:
+            raise ValueError("Izaberite najmanje {}.".format(self.min_items))
+        if len(unique) > self.max_items:
+            raise ValueError("Moze se izabrati najvise {}.".format(self.max_items))
+        return unique
+
+
 class Date(Field):
     """Datum u formatu YYYY-MM-DD."""
 
