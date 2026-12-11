@@ -15,7 +15,7 @@ from flask import Flask
 from werkzeug.security import generate_password_hash
 
 from .extensions import db
-from .models import Role, User
+from .models import FishSpecies, Location, Role, User
 
 # Ista lozinka za sve test naloge; ispunjava pravila jacine iz validation.Password.
 TEST_PASSWORD = "Ribolov123"
@@ -52,9 +52,46 @@ def seed_users() -> Tuple[int, int]:
     return created, len(TEST_USERS) - created
 
 
+# (imejl autora, naziv, lat, lon, tip vode, sezona, doba dana, sati, tezina, broj ribolovaca, vrste, oznake)
+TEST_LOCATIONS = (
+    ("autor1@ribolov.test", "Dunav kod Zemuna", 44.8486, 20.4111, "reka", "leto", "vece", 6, "srednji", 2,
+     ("som", "smudj", "deverika"), {"is_night_fishing": True, "is_free": True}),
+    ("autor1@ribolov.test", "Savsko jezero", 44.7866, 20.4011, "jezero", "cela_godina", "jutro", 4, "pocetnik", 3,
+     ("saran", "babuska", "klen"), {"is_free": True, "kid_friendly": True}),
+    ("autor2@ribolov.test", "Tisa kod Titela", 45.2050, 20.2950, "reka", "jesen", "dan", 8, "napredni", 2,
+     ("stuka", "smudj", "mrena"), {"permit_required": True}),
+    ("autor2@ribolov.test", "Uvac", 43.3800, 19.9800, "akumulacija", "prolece", "ceo_dan", 24, "napredni", 4,
+     ("pastrmka", "klen"), {"permit_required": True, "is_night_fishing": True}),
+)
+
+
+def seed_locations() -> Tuple[int, int]:
+    """Po dve lokacije za autor1 i autor2. Lokacija sa istim nazivom kod istog autora se preskace."""
+    authors = {u.email: u for u in User.query.filter(User.email.in_([row[0] for row in TEST_LOCATIONS]))}
+    species = {s.name: s for s in FishSpecies.query.all()}
+
+    created = 0
+    for (email, name, lat, lon, water, season, time_of_day, hours, difficulty, anglers,
+         fish, tags) in TEST_LOCATIONS:
+        author = authors.get(email)
+        if author is None or Location.query.filter_by(author_id=author.id, name=name).first():
+            continue
+        db.session.add(Location(
+            author_id=author.id, name=name, latitude=lat, longitude=lon, water_type=water, season=season,
+            time_of_day=time_of_day, trip_duration_hours=hours, difficulty=difficulty,
+            recommended_anglers=anglers, equipment="Stap, masinica, najlon 0.30, mamci po izboru.",
+            technique="Doci ranije, primamiti mesto i pecati sa dna.",
+            species=[species[f] for f in fish], **tags,
+        ))
+        created += 1
+    db.session.commit()
+    return created, len(TEST_LOCATIONS) - created
+
+
 # Redosled je bitan: entitet ide posle onih na koje se poziva.
 SEEDERS = (
     ("korisnici", seed_users),
+    ("lokacije", seed_locations),
 )
 
 
