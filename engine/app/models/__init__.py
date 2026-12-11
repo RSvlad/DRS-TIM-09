@@ -12,7 +12,8 @@ Bez `ondelete` brisanje naloga koji ima takve redove pada na spoljnom kljucu (50
 i u migraciji (`sa.ForeignKeyConstraint(..., ondelete=...)`); proveriti da ga `flask db migrate` preneo.
 """
 from .image import Image
+from .location import FishSpecies, Location, location_fish
 from .role_request import RoleRequest, RoleRequestStatus
 from .user import Role, User
 
-__all__ = ["Image", "Role", "RoleRequest", "RoleRequestStatus", "User"]
+__all__ = ["FishSpecies", "Image", "Location", "Role", "RoleRequest", "RoleRequestStatus", "User", "location_fish"]
