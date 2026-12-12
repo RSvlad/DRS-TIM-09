@@ -13,7 +13,8 @@ Ogranicenja su proverena 12.12.2026. i menjaju se, pa ih pred deployment proveri
 ## Engine
 
 Docker slika `docker/engine.Dockerfile` pokrece migracije pa gunicorn sa gevent worker-om (`engine/gunicorn.conf.py`).
-Port se uzima iz `PORT`, pa iz `ENGINE_PORT`. `CLIENT_URL` mora biti tacna adresa klijenta (CORS i WebSocket
+Port se uzima iz `PORT`, pa iz `ENGINE_PORT`. Healthcheck u `docker-compose.yml` cita samo `ENGINE_PORT`, pa `PORT`
+ne treba zadavati u compose-u. `CLIENT_URL` mora biti tacna adresa klijenta (CORS i WebSocket
 prihvataju samo nju). Tajne (`SECRET_KEY`, `JWT_SECRET_KEY`, `DB_PASSWORD`, `REDIS_PASSWORD`) zadaju se kao
 environment promenljive na servisu.
 

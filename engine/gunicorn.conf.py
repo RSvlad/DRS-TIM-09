@@ -16,7 +16,11 @@ bind = "{}:{}".format(
 
 worker_class = "gevent"
 workers = 1
-# Duga WebSocket veza ne sme da se prekine zbog tajmauta zahteva.
+# Ne ukljucivati preload_app: gunicorn tada importuje aplikaciju pre nego sto gevent worker patch-uje standardnu
+# biblioteku, pa threading.Lock i pozadinski zadatak u app/realtime.py prestaju da budu gevent-bezbedni, bez greske.
+
+# Kod gevent worker-a timeout je samo provera da je worker ziv (heartbeat), ne ogranicava trajanje zahteva,
+# pa se duga WebSocket veza ne prekida zbog njega.
 timeout = 120
 graceful_timeout = 20
 accesslog = "-"
