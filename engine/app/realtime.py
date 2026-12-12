@@ -17,7 +17,8 @@ Slanje iz rute, posle `db.session.commit()` (dogadjaj ne sme da najavi nesto sto
 Klijent ne salje dogadjaje serveru; samo prima. Konekcija se zatvara kada token istekne, posle odjave
 (`disconnect_token`) i posle brisanja naloga (`disconnect_user`), da zatvoren nalog ne bi i dalje primao podatke.
 
-Ogranicenje: server radi u jednom procesu (`flask run`, `async_mode="threading"`), pa su sobe u memoriji tog procesa.
+Ogranicenje: server radi u jednom procesu (Docker: gunicorn sa jednim gevent worker-om, vidi gunicorn.conf.py; lokalno
+`flask run` sa `async_mode="threading"`), pa su sobe u memoriji tog procesa.
 Za vise procesa engine-a potrebni su `message_queue` (Redis) u `init_realtime` i sticky sesije na proxy-ju.
 """
 from __future__ import annotations
@@ -59,7 +60,11 @@ def _token_room(jti: str) -> str:
 
 def init_realtime(app: Flask) -> None:
     # WebSocket samo sa origin-a klijenta, kao CORS za REST.
-    socketio.init_app(app, cors_allowed_origins=[app.config["CLIENT_URL"]], async_mode="threading")
+    socketio.init_app(
+        app,
+        cors_allowed_origins=[app.config["CLIENT_URL"]],
+        async_mode=app.config["SOCKETIO_ASYNC_MODE"],
+    )
 
 
 # --- Slanje --------------------------------------------------------------------------------------------------

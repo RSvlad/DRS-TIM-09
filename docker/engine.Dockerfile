@@ -26,5 +26,5 @@ USER engine
 
 EXPOSE 5000
 
-# Migracije pri svakom startu, pa server. Host i port dolaze iz environment-a.
-CMD ["sh", "-c", "flask --app wsgi db upgrade && exec flask --app wsgi run --host \"${ENGINE_HOST:-0.0.0.0}\" --port \"${ENGINE_PORT:-5000}\""]
+# Migracije pri svakom startu, pa gunicorn sa gevent worker-om (WebSocket). Host i port: engine/gunicorn.conf.py.
+CMD ["sh", "-c", "flask --app wsgi db upgrade && exec gunicorn --config gunicorn.conf.py wsgi:app"]
