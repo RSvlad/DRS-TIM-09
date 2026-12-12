@@ -43,8 +43,9 @@ class Location(db.Model):
     # Autor lokacije; brisanje naloga brise i njegove lokacije (vidi models/__init__.py).
     author_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     name = db.Column(db.String(150), nullable=False)
-    latitude = db.Column(db.Float, nullable=False)   # -90..90
-    longitude = db.Column(db.Float, nullable=False)  # -180..180
+    # Float(53) = dvostruka preciznost i na PostgreSQL-u (double precision) i na MySQL-u (DOUBLE; goli Float je tamo 4 bajta).
+    latitude = db.Column(db.Float(53), nullable=False)   # -90..90
+    longitude = db.Column(db.Float(53), nullable=False)  # -180..180
     water_type = db.Column(db.String(20), nullable=False)
     season = db.Column(db.String(20), nullable=False)
     time_of_day = db.Column(db.String(20), nullable=False)

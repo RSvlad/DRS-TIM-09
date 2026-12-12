@@ -4,7 +4,8 @@ Revision ID: a3c91f5e7d20
 Revises: 7c4f2a8e1b36
 Create Date: 2026-12-11 12:00:00.000000
 
-Bez nicega vezanog za PostgreSQL (nema ARRAY/JSONB, nativnih enum-a ni now()), da radi i na MySQL-u.
+Bez nicega vezanog za PostgreSQL (nema ARRAY/JSONB ni nativnih enum-a; vreme se postavlja preko sa.func.now(),
+a ne preko PostgreSQL-ovog now() izraza napisanog u koloni), da radi i na MySQL-u.
 """
 from alembic import op
 import sqlalchemy as sa
@@ -37,8 +38,8 @@ def upgrade():
     sa.Column('id', sa.Integer(), nullable=False),
     sa.Column('author_id', sa.Integer(), nullable=False),
     sa.Column('name', sa.String(length=150), nullable=False),
-    sa.Column('latitude', sa.Float(), nullable=False),
-    sa.Column('longitude', sa.Float(), nullable=False),
+    sa.Column('latitude', sa.Float(precision=53), nullable=False),
+    sa.Column('longitude', sa.Float(precision=53), nullable=False),
     sa.Column('water_type', sa.String(length=20), nullable=False),
     sa.Column('season', sa.String(length=20), nullable=False),
     sa.Column('time_of_day', sa.String(length=20), nullable=False),
