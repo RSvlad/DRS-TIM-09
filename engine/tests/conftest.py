@@ -33,17 +33,19 @@ from app.modules.auth import token_blocklist  # noqa: E402
 from app.modules.auth.tokens import issue_token  # noqa: E402
 
 
-def _create_test_database() -> None:
+def _create_test_database(name: str = TEST_DB) -> None:
     """Pravi test bazu ako ne postoji (povezuje se na sistemsku bazu `postgres`)."""
+    if not name.endswith("_test"):
+        raise RuntimeError("Test baza mora imati ime koje se zavrsava na _test (sada: {}).".format(name))
     conn = psycopg2.connect(
         dbname="postgres", user=os.environ["DB_USER"], password=os.environ["DB_PASSWORD"],
         host=os.environ.get("DB_HOST", "localhost"), port=int(os.environ.get("DB_PORT") or 5432),
     )
     conn.autocommit = True  # CREATE DATABASE ne moze u transakciji
     with conn.cursor() as cur:
-        cur.execute("SELECT 1 FROM pg_database WHERE datname = %s", (TEST_DB,))
+        cur.execute("SELECT 1 FROM pg_database WHERE datname = %s", (name,))
         if cur.fetchone() is None:
-            cur.execute('CREATE DATABASE "{}"'.format(TEST_DB))
+            cur.execute('CREATE DATABASE "{}"'.format(name))
     conn.close()
 
 
@@ -75,6 +77,26 @@ def app_ctx(app, monkeypatch):
         db.session.execute(text("TRUNCATE {} RESTART IDENTITY CASCADE".format(tables)))
         db.session.commit()
         db.session.remove()
+
+
+@pytest.fixture
+def migration_app(monkeypatch):
+    """App na POSEBNOJ praznoj bazi (`<DB_NAME>_migracije_test`) za testove migracija.
+
+    Glavna test baza se pravi iz modela (`create_all`), pa se na njoj migracije ne mogu proveriti;
+    zato ova baza pocinje prazna, a test sam poziva `upgrade`/`downgrade`.
+    """
+    name = "{}_migracije_test".format(TEST_DB[:-len("_test")])
+    _create_test_database(name)
+    monkeypatch.setenv("DB_NAME", name)
+    app = create_app()
+    with app.app_context():
+        db.session.execute(text("DROP SCHEMA public CASCADE; CREATE SCHEMA public;"))
+        db.session.commit()
+        db.session.remove()
+        yield app
+        db.session.remove()
+        db.engine.dispose()
 
 
 @pytest.fixture
