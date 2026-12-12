@@ -125,6 +125,7 @@ docker compose up --build
   `docker compose up --build`. `VITE_WS_ENABLED=false` iskljucuje WebSocket u klijentu (podrazumevano ukljucen).
 - Baza nije izlozena na host; za pristup: `docker compose exec db psql -p <DB_PORT> -U <DB_USER> <DB_NAME>`.
 - Podela na vise racunara (podaci / engine / client): [docs/vise-racunara.md](docs/vise-racunara.md).
+- Deployment na besplatne servise i njihova ogranicenja: [docs/deployment.md](docs/deployment.md).
 - Test podaci i nalozi (`docker compose exec engine flask --app wsgi seed`): [docs/test-nalozi.md](docs/test-nalozi.md).
 
 Ovaj odeljak se dopunjuje kako zadaci budu zavrseni.

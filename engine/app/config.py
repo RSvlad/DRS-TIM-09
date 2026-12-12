@@ -65,6 +65,8 @@ def load_config(env: Optional[Mapping[str, str]] = None) -> Dict[str, Any]:
         # Opciona lozinka Redis-a; prazna vrednost znaci da Redis nema lozinku (lokalni razvoj).
         "REDIS_PASSWORD": env.get("REDIS_PASSWORD") or None,
         "CLIENT_URL": env.get("CLIENT_URL", "http://localhost:5173"),
+        # Nacin rada Socket.IO servera: "threading" (flask run) ili "gevent" (gunicorn u Docker-u, gunicorn.conf.py).
+        "SOCKETIO_ASYNC_MODE": env.get("SOCKETIO_ASYNC_MODE") or "threading",
         # Imejl (salje ga mail worker, vidi docs/imejl.md). Bez SMTP_HOST poruke se samo ispisuju u log worker-a.
         "SMTP_HOST": env.get("SMTP_HOST") or None,
         "SMTP_PORT": _int(env, "SMTP_PORT", 587),
