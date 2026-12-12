@@ -25,6 +25,7 @@ Vrednosti u query stringu su uvek tekst, pa se za brojeve koristi `QueryInteger`
 """
 from __future__ import annotations
 
+import math
 import re
 from datetime import date, datetime
 from typing import Any, Dict, Iterable, Mapping
@@ -142,7 +143,13 @@ class Float(Field):
     def clean(self, value: Any) -> float:
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             raise ValueError("Vrednost mora biti broj.")
-        value = float(value)
+        try:
+            value = float(value)
+        except OverflowError:  # ceo JSON broj od stotinak cifara je Python int, ali ne staje u float
+            raise ValueError("Vrednost mora biti broj.")
+        # NaN i beskonacnost (JSON ih prihvata) zaobilaze provere granica, jer su sva poredjenja sa NaN False.
+        if not math.isfinite(value):
+            raise ValueError("Vrednost mora biti broj.")
         if self.min_value is not None and value < self.min_value:
             raise ValueError("Vrednost ne moze biti manja od {}.".format(self.min_value))
         if self.max_value is not None and value > self.max_value:

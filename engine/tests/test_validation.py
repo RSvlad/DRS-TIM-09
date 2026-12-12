@@ -16,6 +16,22 @@ def test_float_odbija_sve_sto_nije_broj(value):
         validate({"lat": value}, {"lat": Float()})
 
 
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf")])
+def test_float_odbija_nan_i_beskonacnost(value):
+    # JSON (Flask get_json) prihvata NaN i Infinity; sa granicama bi NaN prosao, jer su poredjenja sa NaN uvek False.
+    with pytest.raises(ValidationError):
+        validate({"lat": value}, {"lat": Float(min_value=-90, max_value=90)})
+    with pytest.raises(ValidationError):
+        validate({"lat": value}, {"lat": Float()})
+
+
+def test_float_odbija_ogroman_ceo_broj_umesto_overflow_greske():
+    # Ceo JSON broj od ~400 cifara je Python int; float() nad njim baca OverflowError (bila bi 500 umesto 422).
+    with pytest.raises(ValidationError) as err:
+        validate({"lat": 10 ** 400}, {"lat": Float(min_value=-90, max_value=90)})
+    assert "lat" in err.value.details
+
+
 def test_float_proverava_granice():
     with pytest.raises(ValidationError) as err:
         validate({"lat": 90.5}, {"lat": Float(min_value=-90, max_value=90)})
