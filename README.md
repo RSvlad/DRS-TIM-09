@@ -75,6 +75,12 @@ Imejl: `send_email_async(to, subject, body)` iz `app/mail` stavlja poruku u red 
 worker proces (`pipenv run flask --app wsgi mail-worker` u drugom terminalu; u Docker-u servis `mailer`).
 Bez `SMTP_HOST` poruke se samo ispisuju u log worker-a. Uputstvo i SMTP podesavanja: [docs/imejl.md](docs/imejl.md).
 
+Vremenska prognoza: `fetch_location_forecast(location)` iz `app/weather` preuzima trenutne uslove i prognozu za
+3-5 dana sa Open-Meteo API-ja (samo engine zove API). Svaki poziv ima timeout, a circuit breaker sa stanjem u
+Redis-u prestaje da zove API posle niza gresaka; tada se baca `WeatherUnavailable` (503). Provera iz terminala:
+`flask --app wsgi weather forecast 44.8 20.4` i `flask --app wsgi weather status`. Detalji i podesavanja:
+[docs/vremenski-api.md](docs/vremenski-api.md).
+
 Client (nakon sto je zadatak #6 zavrsen):
 
 ```
