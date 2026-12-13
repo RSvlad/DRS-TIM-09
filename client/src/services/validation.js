@@ -75,3 +75,37 @@ export function imageFile(file, { types, maxMb }) {
   if (file.size > maxMb * 1024 * 1024) return `Slika je prevelika. Najvece dozvoljeno je ${maxMb} MB.`;
   return null;
 }
+
+/** Decimalni broj iz teksta u opsegu; dozvoljen je i zarez (44,8). Vraca poruku greske ili null. */
+export function numberInRange(value, { min, max }) {
+  const raw = String(value ?? "").trim().replace(",", ".");
+  if (!raw) return REQUIRED;
+  if (!/^-?\d+(\.\d+)?$/.test(raw)) return "Vrednost mora biti broj.";
+  const n = Number(raw);
+  if (n < min) return `Vrednost ne moze biti manja od ${min}.`;
+  if (n > max) return `Vrednost ne moze biti veca od ${max}.`;
+  return null;
+}
+
+/** Ceo broj iz teksta u opsegu. */
+export function integerInRange(value, { min, max }) {
+  const raw = String(value ?? "").trim();
+  if (!raw) return REQUIRED;
+  if (!/^-?\d+$/.test(raw)) return "Vrednost mora biti ceo broj.";
+  const n = Number(raw);
+  if (n < min) return `Vrednost ne moze biti manja od ${min}.`;
+  if (n > max) return `Vrednost ne moze biti veca od ${max}.`;
+  return null;
+}
+
+/** Izbor iz liste (npr. vrste riba): najmanje `min`, najvise `max` stavki. */
+export function selection(list, { min, max }) {
+  if (list.length < min) return `Izaberite najmanje ${min}.`;
+  if (list.length > max) return `Moze se izabrati najvise ${max}.`;
+  return null;
+}
+
+/** Tekst u broj; zarez je decimalni separator (44,8 -> 44.8). Koristi se tek posle `numberInRange`. */
+export function parseNumber(value) {
+  return Number(String(value).trim().replace(",", "."));
+}
