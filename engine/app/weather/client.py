@@ -2,7 +2,8 @@
 
 Svaki poziv ima timeout (WEATHER_TIMEOUT_SECONDS) i ide kroz circuit breaker sa stanjem u Redis-u
 (vidi `circuit_breaker.py`). Kada API nije dostupan baca se `WeatherUnavailable` (503), pa pozivalac
-moze da prikaze poslednji podatak iz kesa (#32) ili poruku da prognoza trenutno nije dostupna.
+moze da prikaze poslednji podatak iz kesa ili poruku da prognoza trenutno nije dostupna
+(to radi `cache.get_forecast`, #32).
 
 Kao greska servisa (otvara krug) broje se: timeout, greska konekcije, HTTP 5xx i 429 i neispravan
 odgovor. Ostali HTTP 4xx znace da je servis odgovorio, ali da je nas zahtev los: ne otvaraju krug.
@@ -84,7 +85,7 @@ def fetch_forecast(latitude: float, longitude: float) -> Dict[str, Any]:
     `{"source", "fetched_at", "latitude", "longitude", "timezone", "units", "current": {...}, "daily": [...]}`.
     Baca `WeatherUnavailable` ako API nije dostupan ili je krug otvoren.
     """
-    _check_coordinates(latitude, longitude)
+    check_coordinates(latitude, longitude)
     config = current_app.config
     days = config["WEATHER_FORECAST_DAYS"]
     url = "{}?{}".format(config["WEATHER_API_URL"], urlencode({
@@ -240,7 +241,7 @@ def _text(value: Any, field: str) -> str:
     return value
 
 
-def _check_coordinates(latitude: Any, longitude: Any) -> None:
+def check_coordinates(latitude: Any, longitude: Any) -> None:
     for value, limit, name in ((latitude, 90, "latitude"), (longitude, 180, "longitude")):
         if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) \
                 or not -limit <= value <= limit:
