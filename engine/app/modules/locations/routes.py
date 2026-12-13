@@ -1,27 +1,30 @@
-"""Ribolovne lokacije: kreiranje, prikaz, izmena, brisanje i slika (#19).
+"""Ribolovne lokacije: lista, kreiranje, prikaz, izmena, brisanje i slika (#19, #20).
 
     GET    /locations/species       sifarnik vrsta riba (za formu), javno
+    GET    /locations               lista sa paginacijom, pretragom i filterima, javno (vidi `list_locations`)
     POST   /locations               nova lokacija, samo AUTOR                   -> 201
     GET    /locations/<id>          detalj lokacije, javno                      -> 200 / 404
     PUT    /locations/<id>          izmena (salju se sva polja), samo autor lokacije
     DELETE /locations/<id>          brisanje sa slikom, samo autor lokacije     -> 204
     PUT    /locations/<id>/image    slika lokacije, multipart polje "file", samo autor lokacije
-
-Lista sa filterima i pretragom je zadatak #20.
 """
 from __future__ import annotations
 
 from flask import jsonify, request
+from sqlalchemy.orm import joinedload, selectinload
 
 from ...errors import ForbiddenError, NotFoundError, ValidationError
 from ...extensions import db
 from ...models.location import DIFFICULTIES, SEASONS, TIMES_OF_DAY, WATER_TYPES, FishSpecies, Location
 from ...models.user import Role
-from ...validation import Boolean, Choice, Float, Integer, IntegerList, String, validate_request
+from ...validation import (
+    DEFAULT_PER_PAGE, PAGINATION, Boolean, Choice, Float, Integer, IntegerList, QueryBoolean, QueryInteger,
+    QueryIntegerList, String, validate_args, validate_request,
+)
 from ..auth.decorators import current_user, login_required, role_required
 from ..uploads import service as uploads
 from . import bp
-from .serializers import serialize_location, serialize_species
+from .serializers import serialize_location, serialize_location_summary, serialize_species
 
 # Ista sema za kreiranje i izmenu.
 LOCATION_SCHEMA = {
@@ -45,6 +48,23 @@ LOCATION_SCHEMA = {
 }
 
 TAGS = ("is_night_fishing", "is_free", "kid_friendly", "permit_required")
+
+# Parametri liste (svi opcioni). Paginacija je ista kao u ostalim listama.
+LIST_ARGS = {
+    **PAGINATION,
+    "q": String(required=False, max_length=100),
+    "water_type": Choice(WATER_TYPES, required=False),
+    "difficulty": Choice(DIFFICULTIES, required=False),
+    "species_id": QueryIntegerList(required=False, max_items=10),
+    "author_id": QueryInteger(required=False, min_value=1),
+    **{tag: QueryBoolean(required=False) for tag in TAGS},
+}
+
+
+def _name_pattern(text: str) -> str:
+    """LIKE obrazac za "naziv sadrzi tekst"; `%`, `_` i `\\` iz teksta se traze doslovno."""
+    escaped = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return "%{}%".format(escaped)
 
 
 def _get_location(location_id: int) -> Location:
@@ -83,6 +103,49 @@ def _apply(location: Location, data: dict) -> None:
 def list_species():
     species = FishSpecies.query.order_by(FishSpecies.name).all()
     return jsonify({"items": [serialize_species(s) for s in species]})
+
+
+@bp.get("")
+def list_locations():
+    """Lista lokacija, najnovije prvo. Svi parametri su opcioni i kombinuju se sa I:
+
+    - `page` (od 1), `per_page` (1-100, podrazumevano 20)
+    - `q`: naziv sadrzi tekst (bez obzira na velika/mala slova)
+    - `water_type`, `difficulty`: tacno jedna vrednost
+    - `species_id`: lista id-jeva odvojenih zarezom (`1,4`); lokacija mora imati BILO KOJU od vrsta
+    - `author_id`: samo lokacije tog autora
+    - `is_night_fishing`, `is_free`, `kid_friendly`, `permit_required`: `true` = samo lokacije sa tom oznakom,
+      `false` = samo bez nje; ako parametar nije poslat, oznaka se ne filtrira
+
+    Odgovor: `{items: [...], page, per_page, total, pages}`; strana posle poslednje vraca praznu listu.
+    Stavke nemaju `equipment` i `technique` (to je samo u detalju).
+    """
+    args = validate_args(LIST_ARGS)
+    page, per_page = args.get("page", 1), args.get("per_page", DEFAULT_PER_PAGE)
+
+    query = Location.query.options(joinedload(Location.author), selectinload(Location.species))
+    if "q" in args:
+        query = query.filter(Location.name.ilike(_name_pattern(args["q"]), escape="\\"))
+    for field in ("water_type", "difficulty", "author_id"):
+        if field in args:
+            query = query.filter(getattr(Location, field) == args[field])
+    if "species_id" in args:
+        query = query.filter(Location.species.any(FishSpecies.id.in_(args["species_id"])))
+    for tag in TAGS:
+        if tag in args:
+            query = query.filter(getattr(Location, tag) == args[tag])
+
+    # `id` kao drugi kljuc daje stabilan redosled i kad lokacije imaju isto vreme kreiranja.
+    result = query.order_by(Location.created_at.desc(), Location.id.desc()).paginate(
+        page=page, per_page=per_page, error_out=False
+    )
+    return jsonify({
+        "items": [serialize_location_summary(location) for location in result.items],
+        "page": page,
+        "per_page": per_page,
+        "total": result.total,
+        "pages": result.pages,
+    })
 
 
 @bp.post("")
