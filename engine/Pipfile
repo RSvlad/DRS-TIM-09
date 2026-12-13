@@ -21,6 +21,7 @@ gevent = "~=24.11"
 psycogreen = "~=1.0"
 
 [dev-packages]
+pytest = "~=8.4"
 
 [requires]
 python_version = "3.9"

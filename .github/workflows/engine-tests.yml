@@ -1,0 +1,67 @@
+# Pokrece pytest testove engine-a na svaki pull request (i rucno iz kartice Actions).
+# Postgres je servisni kontejner; baza i tajne su jednokratne vrednosti samo za CI (testovi prave svoje `_test` baze).
+name: Engine testovi
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+# Novi push na isti PR prekida prethodnu, zastarelu proveru.
+concurrency:
+  group: engine-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  pytest:
+    # Fiksna verzija umesto ubuntu-latest: na novijem Ubuntu-u nema Python-a 3.9 (setup-python ga ne nalazi).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    services:
+      db:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: ribolov
+          POSTGRES_USER: ribolov
+          POSTGRES_PASSWORD: ci-only-db-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ribolov -d ribolov"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DB_HOST: localhost
+      DB_PORT: "5432"
+      DB_NAME: ribolov
+      DB_USER: ribolov
+      DB_PASSWORD: ci-only-db-password
+      SECRET_KEY: ci-only-secret-key-not-used-anywhere-else
+      JWT_SECRET_KEY: ci-only-jwt-secret-key-not-used-anywhere-else
+
+    defaults:
+      run:
+        working-directory: engine
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Python 3.9
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.9"
+
+      # Zavisnosti tacno po Pipfile.lock, zajedno sa dev paketima (pytest).
+      - name: Instaliraj zavisnosti
+        run: |
+          pip install pipenv
+          pipenv install --dev --system --deploy
+
+      - name: Pokreni testove
+        run: python -m pytest -q
