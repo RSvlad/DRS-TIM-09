@@ -52,7 +52,7 @@ TAGS = ("is_night_fishing", "is_free", "kid_friendly", "permit_required")
 # Parametri liste (svi opcioni). Paginacija je ista kao u ostalim listama.
 LIST_ARGS = {
     **PAGINATION,
-    "q": String(required=False, max_length=100),
+    "q": String(required=False, min_length=0, max_length=100),  # samo razmaci = prazna pretraga, ne greska
     "water_type": Choice(WATER_TYPES, required=False),
     "difficulty": Choice(DIFFICULTIES, required=False),
     "species_id": QueryIntegerList(required=False, max_items=10),
@@ -110,9 +110,10 @@ def list_locations():
     """Lista lokacija, najnovije prvo. Svi parametri su opcioni i kombinuju se sa I:
 
     - `page` (od 1), `per_page` (1-100, podrazumevano 20)
-    - `q`: naziv sadrzi tekst (bez obzira na velika/mala slova)
+    - `q`: naziv sadrzi tekst (bez obzira na velika/mala slova); prazan `q` ili `q` sa samim razmacima ne filtrira
     - `water_type`, `difficulty`: tacno jedna vrednost
-    - `species_id`: lista id-jeva odvojenih zarezom (`1,4`); lokacija mora imati BILO KOJU od vrsta
+    - `species_id`: lista id-jeva odvojenih zarezom (`1,4`) ili ponovljen parametar (`species_id=1&species_id=4`);
+      lokacija mora imati BILO KOJU od vrsta
     - `author_id`: samo lokacije tog autora
     - `is_night_fishing`, `is_free`, `kid_friendly`, `permit_required`: `true` = samo lokacije sa tom oznakom,
       `false` = samo bez nje; ako parametar nije poslat, oznaka se ne filtrira
@@ -124,7 +125,7 @@ def list_locations():
     page, per_page = args.get("page", 1), args.get("per_page", DEFAULT_PER_PAGE)
 
     query = Location.query.options(joinedload(Location.author), selectinload(Location.species))
-    if "q" in args:
+    if args.get("q"):  # prazan q (i q sa samim razmacima) se ne filtrira
         query = query.filter(Location.name.ilike(_name_pattern(args["q"]), escape="\\"))
     for field in ("water_type", "difficulty", "author_id"):
         if field in args:

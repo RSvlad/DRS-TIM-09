@@ -76,9 +76,18 @@ def test_paginacija(client, author):
     assert names(client.get("/locations?per_page=2&page=4")) == []  # posle poslednje: prazna lista, ne greska
 
 
-@pytest.mark.parametrize("query", ["page=0", "page=abc", "per_page=0", "per_page=101", "per_page=2.5"])
+@pytest.mark.parametrize("query", [
+    "page=0", "page=abc", "per_page=0", "per_page=101", "per_page=2.5",
+    "page=1000001",  # gornja granica
+    "page=999999999999999999999&per_page=100",  # OFFSET ne staje u bigint: bila je 500
+])
 def test_nevalidna_paginacija_je_422(client, query):
     assert client.get("/locations?" + query).status_code == 422
+
+
+def test_poslednja_dozvoljena_strana_je_prazna_lista(client, author):
+    make_location(author, "Dunav")
+    assert names(client.get("/locations?page=1000000&per_page=100")) == []
 
 
 # --- Pretraga po nazivu ---
@@ -106,6 +115,27 @@ def test_prazna_pretraga_ne_filtrira(client, author):
     assert names(client.get("/locations?q=")) == ["Dunav"]
 
 
+@pytest.mark.parametrize("q", ["%20", "%20%20%20", "+", "%09"])
+def test_pretraga_samo_od_razmaka_je_prazna_pretraga(client, author, q):
+    # Korisnik koji u polje za pretragu ukuca razmak ne sme da dobije gresku (bila je 422).
+    make_location(author, "Dunav")
+    make_location(author, "Sava")
+    assert names(client.get("/locations?q=" + q)) == ["Sava", "Dunav"]
+
+
+def test_razmaci_oko_pretrage_se_skidaju(client, author):
+    make_location(author, "Dunav")
+    make_location(author, "Sava")
+    assert names(client.get("/locations?q=%20dunav%20")) == ["Dunav"]
+
+
+def test_nul_znak_u_pretrazi_je_422_a_ne_500(client):
+    # PostgreSQL ne prihvata NUL u tekstu; String ga odbija pre upita.
+    resp = client.get("/locations?q=du%00nav")
+    assert resp.status_code == 422
+    assert "q" in resp.get_json()["error"]["details"]
+
+
 # --- Filteri ---
 
 def test_filter_tip_vode_i_tezina(client, author):
@@ -127,6 +157,31 @@ def test_filter_vrsta_ribe_bilo_koja_od_izabranih(client, author):
     both = "{},{}".format(species_id("som"), species_id("smudj"))
     assert names(client.get("/locations?species_id=" + both)) == ["Som i saran", "Smudj", "Som"]  # bez duplikata
     assert names(client.get("/locations?species_id=9999")) == []
+
+
+def test_filter_vrsta_ribe_ponovljen_parametar_je_isto_sto_i_lista(client, author):
+    make_location(author, "Som", species=("som",))
+    make_location(author, "Smudj", species=("smudj",))
+    make_location(author, "Saran", species=("saran",))
+    som, smudj = species_id("som"), species_id("smudj")
+
+    ponovljen = names(client.get("/locations?species_id={}&species_id={}".format(som, smudj)))
+    assert ponovljen == ["Smudj", "Som"]  # ne samo prva vrsta
+    assert ponovljen == names(client.get("/locations?species_id={},{}".format(som, smudj)))
+    assert names(client.get("/locations?species_id={}&species_id={}".format(som, som))) == ["Som"]  # bez duplikata
+
+
+def test_ponovljen_species_id_prelazi_ogranicenje_broja_vrsta(client):
+    query = "&".join("species_id={}".format(n) for n in range(1, 12))  # 11 > 10
+    resp = client.get("/locations?" + query)
+    assert resp.status_code == 422
+    assert "species_id" in resp.get_json()["error"]["details"]
+
+
+@pytest.mark.parametrize("query", ["author_id=" + "9" * 30, "species_id=" + "9" * 30])
+def test_ogroman_id_nije_greska_servera(client, author, query):
+    make_location(author, "Dunav")
+    assert client.get("/locations?" + query).status_code < 500
 
 
 def test_filter_oznake_true_false_i_izostavljeno(client, author):
@@ -178,6 +233,10 @@ def test_filteri_zajedno_sa_pretragom_i_paginacijom(client, author):
     ("species_id=" + ",".join(str(n) for n in range(1, 12)), "species_id"),  # vise od 10
     ("author_id=0", "author_id"),
     ("author_id=x", "author_id"),
+    ("author_id=%D9%A3", "author_id"),  # arapska cifra 3
+    ("species_id=1_0", "species_id"),
+    ("species_id=%2B3", "species_id"),  # +3
+    ("q=%00", "q"),
     ("is_free=da", "is_free"),
     ("is_free=1", "is_free"),
     ("q=" + "a" * 101, "q"),
