@@ -41,4 +41,7 @@ def create_app() -> Flask:
 
     from .reports.worker import register_report_commands
     register_report_commands(app)
+
+    from .weather import register_weather_commands
+    register_weather_commands(app)
     return app
