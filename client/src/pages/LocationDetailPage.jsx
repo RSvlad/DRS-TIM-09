@@ -1,0 +1,158 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import api from "../services/api";
+import { useAuth } from "../hooks/useAuth";
+import { useToast } from "../hooks/useToast";
+import ConfirmDialog from "../components/ConfirmDialog";
+import LocationTags from "../components/locations/LocationTags";
+import FollowButton from "../components/follow/FollowButton";
+import WeatherForecast from "../components/weather/WeatherForecast";
+import LocationCatches from "../components/catches/LocationCatches";
+import { SEASONS, TIMES_OF_DAY, assetUrl } from "../services/config";
+import {
+  difficultyLabel, formatCoordinates, formatHours, mapUrl, optionLabel, speciesNames, waterTypeLabel,
+} from "../services/locations";
+
+function formatDate(iso) {
+  return iso ? new Date(iso).toLocaleDateString("sr-Latn-RS") : "";
+}
+
+/**
+ * Stranica lokacije. Redosled: zaglavlje, osnovni podaci, prognoza, ulovi (komponente eksercine su samostalne:
+ * same dohvataju podatke i same prikazuju ucitavanje i gresku), pa ocene, omiljene i komentari (#21-#23).
+ */
+export default function LocationDetailPage() {
+  const { id } = useParams();
+  const { user } = useAuth();
+  const toast = useToast();
+  const navigate = useNavigate();
+
+  const [location, setLocation] = useState(null);
+  const [error, setError] = useState(null); // {status, message}
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState(null);
+  const requestId = useRef(0);
+
+  const load = useCallback(async () => {
+    const current = ++requestId.current;
+    setError(null);
+    setLocation(null);
+    try {
+      const { data } = await api.get(`/locations/${id}`);
+      if (current === requestId.current) setLocation(data.location);
+    } catch (err) {
+      if (current === requestId.current && err.status !== 401) setError({ status: err.status, message: err.message });
+    }
+  }, [id]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const handleDelete = async () => {
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await api.delete(`/locations/${location.id}`);
+      toast.success("Lokacija je obrisana.");
+      navigate("/locations", { replace: true });
+    } catch (err) {
+      if (err.status === 404) {
+        toast.info("Lokacija je vec obrisana.");
+        navigate("/locations", { replace: true });
+      } else if (err.status !== 401) {
+        setDeleteError(err.message);
+      }
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  if (error) {
+    return (
+      <section>
+        <p className="form-error" role="alert">
+          {error.status === 404 ? "Lokacija ne postoji." : error.message}
+        </p>
+        {error.status !== 404 && <button type="button" onClick={load}>Pokusaj ponovo</button>}{" "}
+        <Link to="/locations">Nazad na lokacije</Link>
+      </section>
+    );
+  }
+  if (!location) return <p>Ucitavanje...</p>;
+
+  const isOwner = Boolean(user) && user.id === location.author.id;
+  const { latitude, longitude } = location;
+
+  return (
+    <section className="location-detail">
+      <p><Link to="/locations">&larr; Sve lokacije</Link></p>
+
+      <header className="location-header">
+        {location.image_url && (
+          <img className="location-image" src={assetUrl(location.image_url)} alt={`Lokacija ${location.name}`} />
+        )}
+        <div>
+          <h1>{location.name}</h1>
+          <p className="profile-meta">
+            Autor: {location.author.first_name} {location.author.last_name} · Dodato {formatDate(location.created_at)}
+          </p>
+          <LocationTags location={location} />
+          <div className="location-actions">
+            <FollowButton locationId={location.id} />
+            {isOwner && (
+              <>
+                <Link to={`/locations/${location.id}/edit`} className="button-link">Izmeni</Link>
+                <button type="button" className="button-danger" onClick={() => { setDeleteError(null); setConfirmDelete(true); }}>
+                  Obrisi
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      </header>
+
+      <section className="card" aria-labelledby="facts-title">
+        <h2 id="facts-title">Osnovni podaci</h2>
+        <dl className="location-facts">
+          <dt>Tip vode</dt><dd>{waterTypeLabel(location.water_type)}</dd>
+          <dt>Tezina</dt><dd>{difficultyLabel(location.difficulty)}</dd>
+          <dt>Ciljna riba</dt><dd>{speciesNames(location.species)}</dd>
+          <dt>Sezona</dt><dd>{optionLabel(SEASONS, location.season)}</dd>
+          <dt>Doba dana</dt><dd>{optionLabel(TIMES_OF_DAY, location.time_of_day)}</dd>
+          <dt>Trajanje</dt><dd>{formatHours(location.trip_duration_hours)}</dd>
+          <dt>Preporuceno ribolovaca</dt><dd>{location.recommended_anglers}</dd>
+          <dt>Koordinate</dt>
+          <dd>
+            {formatCoordinates(latitude, longitude)}{" "}
+            <a href={mapUrl(latitude, longitude)} target="_blank" rel="noopener noreferrer">
+              Otvori na mapi
+            </a>
+          </dd>
+        </dl>
+        <h3>Oprema i mamci</h3>
+        <p className="location-text">{location.equipment}</p>
+        <h3>Tehnika</h3>
+        <p className="location-text">{location.technique}</p>
+      </section>
+
+      <WeatherForecast locationId={location.id} lat={latitude} lon={longitude} />
+      <LocationCatches locationId={location.id} />
+
+      <ConfirmDialog
+        open={confirmDelete}
+        title="Brisanje lokacije"
+        confirmLabel="Obrisi lokaciju"
+        busyLabel="Brisanje..."
+        busy={deleting}
+        error={deleteError}
+        onCancel={() => { if (!deleting) setConfirmDelete(false); }}
+        onConfirm={handleDelete}
+      >
+        <p>Da li ste sigurni da zelite da obrisete lokaciju <strong>{location.name}</strong>?</p>
+        <p className="field-hint">Brise se i njena slika. Ova akcija ne moze da se opozove.</p>
+      </ConfirmDialog>
+    </section>
+  );
+}

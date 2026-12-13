@@ -1,4 +1,4 @@
-import { Route, Routes } from "react-router-dom";
+import { Route, Routes, useParams } from "react-router-dom";
 import Layout from "./components/Layout";
 import ProtectedRoute from "./components/ProtectedRoute";
 import { ROLES } from "./services/config";
@@ -11,6 +11,15 @@ import AdminRequestsPage from "./pages/AdminRequestsPage";
 import AdminOverviewPage from "./pages/AdminOverviewPage";
 import ForbiddenPage from "./pages/ForbiddenPage";
 import NotFoundPage from "./pages/NotFoundPage";
+import LocationsPage from "./pages/LocationsPage";
+import LocationDetailPage from "./pages/LocationDetailPage";
+import LocationFormPage from "./pages/LocationFormPage";
+
+// `key` po lokaciji: prelaz izmena <-> nova lokacija ne prenosi stanje forme.
+function LocationForm() {
+  const { id } = useParams();
+  return <LocationFormPage key={id ?? "new"} />;
+}
 
 // Novu stranicu dodati ovde. Placeholder-e zamenjuju zadaci navedeni u svakom redu.
 export default function App() {
@@ -20,6 +29,15 @@ export default function App() {
         <Route path="/" element={<HomePage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
+
+        <Route path="/locations" element={<LocationsPage />} />
+        <Route path="/locations/:id" element={<LocationDetailPage />} />
+
+        {/* Samo autor */}
+        <Route element={<ProtectedRoute roles={[ROLES.AUTOR]} />}>
+          <Route path="/locations/new" element={<LocationForm />} />
+          <Route path="/locations/:id/edit" element={<LocationForm />} />
+        </Route>
 
         {/* Samo prijavljeni korisnici */}
         <Route element={<ProtectedRoute />}>
