@@ -2,8 +2,9 @@
 
 Ribolovac salje zahtev i prati njegov status (#14). Administrator pregleda zahteve i odobrava ih ili odbija
 uz obavezan razlog (#16); podnosilac o odluci dobija imejl preko mail worker-a (`app/mail`), posle commit-a.
-Prikaz novih zahteva administratoru u realnom vremenu je #17: obavestenje se salje posle `db.session.commit()`
-u `create_request`.
+Administratori u realnom vremenu (#17, `app/realtime.py`) dobijaju `role_request_created` kada stigne nov zahtev
+i `role_request_decided` kada neki administrator odluci o zahtevu; oba posle `db.session.commit()`, sa telom
+`{request: ...}` u istom obliku kao u `GET /role-requests`.
 """
 from __future__ import annotations
 
@@ -15,6 +16,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import joinedload
 
 from ...errors import ConflictError, ForbiddenError, NotFoundError
+from ... import realtime
 from ...extensions import db
 from ...mail import send_email_async
 from ...models.role_request import RoleRequest, RoleRequestStatus
@@ -73,6 +75,7 @@ def create_request():
         db.session.rollback()
         raise ConflictError(ALREADY_PENDING, code="request_pending")
 
+    realtime.emit_to_admins("role_request_created", {"request": admin_role_request(req)})
     return jsonify({"request": role_request(req)}), 201
 
 
@@ -129,6 +132,8 @@ def _decide(req: RoleRequest, status: RoleRequestStatus, reason: Optional[str] =
 
 
 def _decision_response(req: RoleRequest, email_queued: bool):
+    # Ostali administratori odmah vide odluku (zahtev nestaje sa liste na cekanju).
+    realtime.emit_to_admins("role_request_decided", {"request": admin_role_request(req)})
     # `email_queued` je False kada Redis nije dostupan: odluka je sacuvana, ali imejl nije poslat.
     return jsonify({"request": admin_role_request(req), "email_queued": email_queued})
 

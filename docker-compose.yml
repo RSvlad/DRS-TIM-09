@@ -1,4 +1,4 @@
-# Ceo sistem: client, engine, mailer, database (PostgreSQL) i redis. Pokretanje: docker compose up --build
+# Ceo sistem: client, engine, mailer, reporter, database (PostgreSQL) i redis. Pokretanje: docker compose up --build
 # Konfiguracija dolazi iskljucivo iz environment promenljivih (fajl .env u korenu, vidi .env.example).
 # DB_HOST i REDIS_HOST se ovde prepisuju na imena servisa; ostalo se uzima iz .env.
 
@@ -119,6 +119,22 @@ services:
       redis:
         condition: service_healthy
 
+  # Report worker: zaseban proces koji pravi PDF izvestaje za administratora (#18, app/reports).
+  # Isti image kao engine; cita bazu i Redis, a gotov PDF ostavlja u Redis-u odakle ga engine vraca klijentu.
+  reporter:
+    build:
+      context: .
+      dockerfile: docker/engine.Dockerfile
+    restart: unless-stopped
+    environment: *engine-env
+    command: ["flask", "--app", "wsgi", "report-worker"]
+    init: true
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
   client:
     build:
       context: .
@@ -127,7 +143,7 @@ services:
         # Adresa engine-a kako je vidi pregledac; ugradjuje se pri build-u.
         VITE_API_URL: ${VITE_API_URL:-http://localhost:5000}
         VITE_WS_URL: ${VITE_WS_URL:-}
-        VITE_WS_ENABLED: ${VITE_WS_ENABLED:-false}
+        VITE_WS_ENABLED: ${VITE_WS_ENABLED:-true}
     restart: unless-stopped
     ports:
       - "${CLIENT_PORT:-5173}:80"

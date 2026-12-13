@@ -16,7 +16,8 @@ permissions:
 
 jobs:
   pytest:
-    runs-on: ubuntu-latest
+    # Fiksna verzija umesto ubuntu-latest: na novijem Ubuntu-u nema Python-a 3.9 (setup-python ga ne nalazi).
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
 
     services:
