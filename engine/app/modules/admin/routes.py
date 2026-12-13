@@ -4,13 +4,15 @@ Sve rute su samo za administratora (`role_required`, inace 403).
 
 Brisanje naloga brise i sve sto pripada korisniku preko `ondelete="CASCADE"` u bazi (npr. `images.owner_id`,
 `role_requests.user_id`). Pravilo za nove modele sa spoljnim kljucem na `users.id` je u `app/models/__init__.py`.
-Token obrisanog korisnika prestaje da vazi odmah: `login_required` ga odbija sa 401 `account_not_found`.
+Token obrisanog korisnika prestaje da vazi odmah: `login_required` ga odbija sa 401 `account_not_found`, a njegove
+WebSocket konekcije se zatvaraju.
 """
 from __future__ import annotations
 
 from flask import jsonify
 from sqlalchemy import delete, func, or_
 
+from ... import realtime
 from ...errors import ApiError, ForbiddenError, NotFoundError
 from ...extensions import db
 from ...models.user import Role, User
@@ -100,6 +102,8 @@ def delete_user(user_id: int):
     db.session.commit()
     if not deleted:
         raise NotFoundError(USER_NOT_FOUND, code="user_not_found")
+
+    realtime.disconnect_user(user_id)  # obrisan nalog ne prima vise WebSocket dogadjaje
 
     # Brojac neuspesnih prijava ne treba da blokira novi nalog sa istim imejlom. Nalog je vec obrisan,
     # pa nedostupan Redis ovde ne obara zahtev (kljuc ionako istice za najvise 15 minuta).
