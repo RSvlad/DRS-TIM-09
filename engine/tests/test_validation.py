@@ -1,8 +1,8 @@
-"""Nova polja validacije: Float, Boolean, IntegerList."""
+"""Nova polja validacije: Float, Boolean, IntegerList, QueryBoolean, QueryIntegerList."""
 import pytest
 
 from app.errors import ValidationError
-from app.validation import Boolean, Float, IntegerList, validate
+from app.validation import Boolean, Float, IntegerList, QueryBoolean, QueryIntegerList, validate
 
 
 def test_float_prihvata_ceo_i_decimalni_broj():
@@ -57,3 +57,29 @@ def test_integer_list_odbija_neispravnu_listu(value):
 def test_integer_list_najvise_stavki():
     with pytest.raises(ValidationError):
         validate({"ids": [1, 2, 3]}, {"ids": IntegerList(max_items=2)})
+
+@pytest.mark.parametrize("text, expected", [("true", True), ("false", False), ("TRUE", True), (" False ", False)])
+def test_query_boolean_prihvata_true_i_false(text, expected):
+    assert validate({"x": text}, {"x": QueryBoolean()}) == {"x": expected}
+
+
+@pytest.mark.parametrize("text", ["1", "0", "da", "yes", "truee"])
+def test_query_boolean_odbija_ostalo(text):
+    with pytest.raises(ValidationError):
+        validate({"x": text}, {"x": QueryBoolean()})
+
+
+def test_query_integer_list_cita_brojeve_odvojene_zarezom_bez_duplikata():
+    assert validate({"x": "3, 1,3,2"}, {"x": QueryIntegerList()}) == {"x": [3, 1, 2]}
+    assert validate({"x": "7"}, {"x": QueryIntegerList()}) == {"x": [7]}
+
+
+@pytest.mark.parametrize("text", ["a", "1,,2", "1,", ",1", "1.5", "0", "-3"])
+def test_query_integer_list_odbija_nevalidne_vrednosti(text):
+    with pytest.raises(ValidationError):
+        validate({"x": text}, {"x": QueryIntegerList()})
+
+
+def test_query_integer_list_ogranicava_broj_stavki():
+    with pytest.raises(ValidationError):
+        validate({"x": "1,2,3"}, {"x": QueryIntegerList(max_items=2)})

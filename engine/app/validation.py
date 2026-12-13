@@ -132,6 +132,47 @@ class QueryInteger(Integer):
         return super().clean(value)
 
 
+class QueryBoolean(Field):
+    """Logicka vrednost iz query stringa: samo tekst `true` ili `false` (bez obzira na velika/mala slova)."""
+
+    def clean(self, value: Any) -> bool:
+        if isinstance(value, bool):
+            return value
+        if isinstance(value, str) and value.strip().lower() in ("true", "false"):
+            return value.strip().lower() == "true"
+        raise ValueError("Vrednost mora biti true ili false.")
+
+
+class QueryIntegerList(Field):
+    """Lista celih brojeva iz query stringa, odvojenih zarezom (`?species_id=1,4,7`).
+
+    Ponovljen parametar (`?species_id=1&species_id=4`) se ne koristi: `validate_args` uzima samo prvu vrednost.
+    Duplikati se uklanjaju, redosled ostaje.
+    """
+
+    def __init__(self, required: bool = True, min_value: int = 1, max_items: int = 20) -> None:
+        super().__init__(required)
+        self.min_value = min_value
+        self.max_items = max_items
+
+    def clean(self, value: Any) -> list:
+        if not isinstance(value, str):
+            raise ValueError("Vrednost mora biti lista celih brojeva odvojenih zarezom.")
+        numbers = []
+        for part in value.split(","):
+            try:
+                number = int(part.strip())
+            except ValueError:
+                raise ValueError("Vrednost mora biti lista celih brojeva odvojenih zarezom.")
+            if number < self.min_value:
+                raise ValueError("Brojevi ne mogu biti manji od {}.".format(self.min_value))
+            numbers.append(number)
+        unique = list(dict.fromkeys(numbers))
+        if len(unique) > self.max_items:
+            raise ValueError("Moze se navesti najvise {}.".format(self.max_items))
+        return unique
+
+
 class Float(Field):
     """Decimalni broj (prihvata i ceo broj iz JSON-a, npr. 45 ili 45.25)."""
 
