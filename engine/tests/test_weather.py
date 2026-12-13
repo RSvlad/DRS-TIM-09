@@ -1,0 +1,403 @@
+"""Vremenski API klijent (#31): timeout, obrada odgovora i circuit breaker.
+
+Testovi ne zovu pravi Open-Meteo niti Redis: `urlopen` se zamenjuje laznim, a Redis malom
+implementacijom u memoriji sa satom koji test pomera (TTL kljuceva).
+"""
+from __future__ import annotations
+
+import io
+import json
+import socket
+import urllib.error
+from types import SimpleNamespace
+
+import pytest
+from redis.exceptions import ConnectionError as RedisConnectionError
+
+from app.config import ConfigError, load_config
+from app.weather import CLOSED, HALF_OPEN, OPEN, CircuitBreaker, CircuitOpenError, WeatherUnavailable
+from app.weather import client as weather_client
+
+
+class FakeRedis:
+    """Podskup Redis komandi koje breaker koristi, sa TTL-om po laznom satu."""
+
+    def __init__(self):
+        self.now = 0.0
+        self.data = {}
+        self.expires = {}
+
+    def advance(self, seconds):
+        self.now += seconds
+
+    def _alive(self, key):
+        if key in self.expires and self.expires[key] <= self.now:
+            self.data.pop(key, None)
+            self.expires.pop(key, None)
+        return key in self.data
+
+    def get(self, key):
+        return self.data[key] if self._alive(key) else None
+
+    def exists(self, key):
+        return int(self._alive(key))
+
+    def set(self, key, value, ex=None, nx=False):
+        if nx and self._alive(key):
+            return None
+        self.data[key] = str(value)
+        self.expires.pop(key, None)
+        if ex is not None:
+            self.expires[key] = self.now + ex
+        return True
+
+    def incr(self, key):
+        value = int(self.get(key) or 0) + 1
+        self.data[key] = str(value)
+        return value
+
+    def delete(self, *keys):
+        removed = sum(1 for key in keys if self._alive(key))
+        for key in keys:
+            self.data.pop(key, None)
+            self.expires.pop(key, None)
+        return removed
+
+    def ttl(self, key):
+        if not self._alive(key):
+            return -2
+        if key not in self.expires:
+            return -1
+        return int(self.expires[key] - self.now)
+
+
+class BrokenRedis:
+    def __getattr__(self, name):
+        def fail(*args, **kwargs):
+            raise RedisConnectionError("Redis nije dostupan")
+        return fail
+
+
+@pytest.fixture
+def fake_redis(monkeypatch):
+    fake = FakeRedis()
+    monkeypatch.setattr(weather_client, "get_redis", lambda: fake)
+    return fake
+
+
+def make_breaker(redis_client, threshold=3, recovery=60):
+    return CircuitBreaker(redis_client, "test", failure_threshold=threshold, recovery_seconds=recovery,
+                          probe_seconds=11)
+
+
+class Boom(Exception):
+    pass
+
+
+def fail():
+    raise Boom()
+
+
+def ok():
+    return "ok"
+
+
+# --- circuit breaker ---
+
+def test_breaker_opens_after_threshold_and_stops_calling():
+    redis = FakeRedis()
+    breaker = make_breaker(redis)
+    for _ in range(3):
+        assert breaker.state() == CLOSED
+        with pytest.raises(Boom):
+            breaker.call(fail)
+    assert breaker.state() == OPEN
+
+    calls = []
+    with pytest.raises(CircuitOpenError) as info:
+        breaker.call(lambda: calls.append(1))
+    assert calls == []
+    assert info.value.retry_after == 60
+
+
+def test_success_resets_consecutive_failures():
+    breaker = make_breaker(FakeRedis())
+    for _ in range(2):
+        with pytest.raises(Boom):
+            breaker.call(fail)
+    assert breaker.call(ok) == "ok"
+    for _ in range(2):
+        with pytest.raises(Boom):
+            breaker.call(fail)
+    assert breaker.state() == CLOSED
+    assert breaker.failures() == 2
+
+
+def test_half_open_allows_single_probe_and_success_closes():
+    redis = FakeRedis()
+    breaker = make_breaker(redis)
+    for _ in range(3):
+        with pytest.raises(Boom):
+            breaker.call(fail)
+    redis.advance(59)
+    assert breaker.state() == OPEN
+    redis.advance(1)
+    assert breaker.state() == HALF_OPEN
+
+    def probe():
+        # Dok proba traje, drugi zahtev (drugi proces) ne sme do API-ja.
+        with pytest.raises(CircuitOpenError):
+            breaker.call(ok)
+        return "ok"
+
+    assert breaker.call(probe) == "ok"
+    assert breaker.state() == CLOSED
+    assert breaker.failures() == 0
+    assert redis.get(breaker.probe_key) is None
+
+
+def test_failed_probe_reopens_for_full_recovery_time():
+    redis = FakeRedis()
+    breaker = make_breaker(redis, recovery=30)
+    for _ in range(3):
+        with pytest.raises(Boom):
+            breaker.call(fail)
+    redis.advance(30)
+    with pytest.raises(Boom):
+        breaker.call(fail)
+    assert breaker.state() == OPEN
+    assert redis.ttl(breaker.open_key) == 30
+    assert redis.get(breaker.probe_key) is None
+    redis.advance(30)
+    assert breaker.state() == HALF_OPEN
+
+
+def test_threshold_and_recovery_are_configurable():
+    redis = FakeRedis()
+    breaker = make_breaker(redis, threshold=1, recovery=5)
+    with pytest.raises(Boom):
+        breaker.call(fail)
+    assert breaker.state() == OPEN
+    redis.advance(5)
+    assert breaker.state() == HALF_OPEN
+
+
+def test_abandoned_probe_lock_expires():
+    redis = FakeRedis()
+    breaker = make_breaker(redis, threshold=1)
+    with pytest.raises(Boom):
+        breaker.call(fail)
+    redis.advance(60)
+    redis.set(breaker.probe_key, "1", ex=breaker.probe_seconds)  # proces pao usred probe
+    with pytest.raises(CircuitOpenError):
+        breaker.call(ok)
+    redis.advance(breaker.probe_seconds)
+    assert breaker.call(ok) == "ok"
+    assert breaker.state() == CLOSED
+
+
+def test_non_failure_exception_counts_as_success():
+    breaker = make_breaker(FakeRedis(), threshold=1)
+    with pytest.raises(ValueError):
+        breaker.call(lambda: int("x"), is_failure=lambda exc: isinstance(exc, Boom))
+    assert breaker.state() == CLOSED
+
+
+def test_redis_down_does_not_block_calls():
+    breaker = make_breaker(BrokenRedis())
+    assert breaker.call(ok) == "ok"
+    with pytest.raises(Boom):
+        breaker.call(fail)
+
+
+# --- Open-Meteo klijent ---
+
+def open_meteo_payload(days=5):
+    dates = ["2026-12-{:02d}".format(13 + i) for i in range(days)]
+    return {
+        "latitude": 44.82, "longitude": 20.47, "timezone": "Europe/Belgrade",
+        "current": {"time": "2026-12-13T12:30", "interval": 900, "temperature_2m": 7.8, "wind_speed_10m": 14.4,
+                    "wind_direction_10m": 220, "pressure_msl": 1019.9, "weather_code": 0},
+        "daily": {
+            "time": dates,
+            "weather_code": [3] * days,
+            "temperature_2m_min": [1.2] * days,
+            "temperature_2m_max": [8.4] * (days - 1) + [None],
+            "precipitation_sum": [0.0] * days,
+            "wind_speed_10m_max": [16.6] * days,
+            "wind_direction_10m_dominant": [213] * days,
+            "pressure_msl_mean": [1019.6] * days,
+        },
+    }
+
+
+class FakeResponse:
+    def __init__(self, body):
+        self.body = body
+
+    def read(self, limit=-1):
+        return self.body if limit < 0 else self.body[:limit]
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+@pytest.fixture
+def urlopen(monkeypatch):
+    """Lazni urlopen: `urlopen.result` je odgovor (bytes ili dict) ili izuzetak koji se baca."""
+    state = SimpleNamespace(result=open_meteo_payload(), calls=[])
+
+    def fake(request, timeout=None):
+        state.calls.append(SimpleNamespace(url=request.full_url, timeout=timeout))
+        if isinstance(state.result, BaseException):
+            raise state.result
+        body = state.result if isinstance(state.result, bytes) else json.dumps(state.result).encode()
+        return FakeResponse(body)
+
+    monkeypatch.setattr(weather_client.urllib.request, "urlopen", fake)
+    return state
+
+
+def http_error(code, body=b""):
+    return urllib.error.HTTPError("https://api.open-meteo.com/v1/forecast", code, "err", {}, io.BytesIO(body))
+
+
+def test_fetch_forecast_parses_response(app, fake_redis, urlopen):
+    forecast = weather_client.fetch_forecast(44.82, 20.46)
+
+    assert forecast["source"] == "open-meteo"
+    assert (forecast["latitude"], forecast["longitude"]) == (44.82, 20.46)
+    assert forecast["timezone"] == "Europe/Belgrade"
+    assert forecast["current"] == {"time": "2026-12-13T12:30", "temperature": 7.8, "wind_speed": 14.4,
+                                   "wind_direction": 220, "pressure": 1019.9, "weather_code": 0}
+    assert len(forecast["daily"]) == 5
+    assert forecast["daily"][0] == {"date": "2026-12-13", "weather_code": 3, "temperature_min": 1.2,
+                                    "temperature_max": 8.4, "precipitation": 0.0, "wind_speed_max": 16.6,
+                                    "wind_direction": 213, "pressure": 1019.6}
+    assert forecast["daily"][4]["temperature_max"] is None
+    json.dumps(forecast)  # mora moci u kes
+
+    (call,) = urlopen.calls
+    assert call.timeout == app.config["WEATHER_TIMEOUT_SECONDS"]
+    assert call.url.startswith(app.config["WEATHER_API_URL"] + "?")
+    for part in ("latitude=44.82", "longitude=20.46", "forecast_days=5", "timezone=auto",
+                 "current=temperature_2m,wind_speed_10m,wind_direction_10m,pressure_msl,weather_code",
+                 "pressure_msl_mean"):
+        assert part in call.url
+
+
+def test_forecast_days_from_config(app, fake_redis, urlopen, monkeypatch):
+    monkeypatch.setitem(app.config, "WEATHER_FORECAST_DAYS", 3)
+    monkeypatch.setitem(app.config, "WEATHER_TIMEOUT_SECONDS", 1.5)
+    urlopen.result = open_meteo_payload(days=5)
+    forecast = weather_client.fetch_forecast(44.82, 20.46)
+    assert [day["date"] for day in forecast["daily"]] == ["2026-12-13", "2026-12-14", "2026-12-15"]
+    assert "forecast_days=3" in urlopen.calls[0].url
+    assert urlopen.calls[0].timeout == 1.5
+
+
+def test_fetch_location_forecast_uses_location_coordinates(app, fake_redis, urlopen):
+    weather_client.fetch_location_forecast(SimpleNamespace(latitude=45.25, longitude=-19.5))
+    assert "latitude=45.25" in urlopen.calls[0].url and "longitude=-19.5" in urlopen.calls[0].url
+
+
+@pytest.mark.parametrize("error, reason", [
+    (urllib.error.URLError(socket.timeout("timed out")), "timeout"),
+    (socket.timeout("timed out"), "timeout"),
+    (urllib.error.URLError(ConnectionRefusedError()), "connection"),
+    (ConnectionResetError(), "connection"),
+    (http_error(500), "http_error"),
+    (http_error(429), "http_error"),
+    (b"<html>nije json</html>", "invalid_response"),
+    ({"current": {}}, "invalid_response"),
+    (dict(open_meteo_payload(), current=dict(open_meteo_payload()["current"], temperature_2m=None)),
+     "invalid_response"),
+])
+def test_service_failures_raise_and_count(app, fake_redis, urlopen, error, reason):
+    urlopen.result = error
+    with pytest.raises(WeatherUnavailable) as info:
+        weather_client.fetch_forecast(44.82, 20.46)
+    assert info.value.reason == reason
+    assert info.value.status_code == 503
+    assert weather_client.circuit_breaker().failures() == 1
+
+
+def test_rejected_request_does_not_count(app, fake_redis, urlopen):
+    urlopen.result = http_error(400, b'{"error": true, "reason": "Latitude must be in range"}')
+    with pytest.raises(WeatherUnavailable) as info:
+        weather_client.fetch_forecast(44.82, 20.46)
+    assert info.value.reason == "rejected"
+    assert weather_client.circuit_breaker().failures() == 0
+
+
+def test_open_circuit_skips_api(app, fake_redis, urlopen):
+    urlopen.result = urllib.error.URLError(socket.timeout("timed out"))
+    for _ in range(app.config["WEATHER_CB_FAILURE_THRESHOLD"]):
+        with pytest.raises(WeatherUnavailable):
+            weather_client.fetch_forecast(44.82, 20.46)
+    assert weather_client.circuit_breaker().state() == OPEN
+    calls = len(urlopen.calls)
+
+    urlopen.result = open_meteo_payload()
+    with pytest.raises(WeatherUnavailable) as info:
+        weather_client.fetch_forecast(44.82, 20.46)
+    assert info.value.reason == "circuit_open"
+    assert len(urlopen.calls) == calls
+
+    # Posle vremena oporavka probni poziv uspeva i zatvara krug.
+    fake_redis.advance(app.config["WEATHER_CB_RECOVERY_SECONDS"])
+    assert weather_client.circuit_breaker().state() == HALF_OPEN
+    assert weather_client.fetch_forecast(44.82, 20.46)["current"]["temperature"] == 7.8
+    assert weather_client.circuit_breaker().state() == CLOSED
+
+
+def test_unavailable_is_api_error_503():
+    # Ruta koja je ne uhvati vraca uredan JSON 503 (error handler za ApiError).
+    from app.errors import ApiError
+    assert issubclass(WeatherUnavailable, ApiError)
+    err = WeatherUnavailable("timeout")
+    assert (err.status_code, err.code, err.message) == (503, "weather_unavailable",
+                                                         "Vremenska prognoza trenutno nije dostupna.")
+
+
+@pytest.mark.parametrize("lat, lon", [(91, 0), (0, -181), (float("nan"), 0), (True, 0), ("44", 20)])
+def test_invalid_coordinates_rejected(app, fake_redis, urlopen, lat, lon):
+    with pytest.raises(ValueError):
+        weather_client.fetch_forecast(lat, lon)
+    assert urlopen.calls == []
+
+
+# --- konfiguracija ---
+
+BASE_ENV = {"SECRET_KEY": "s", "JWT_SECRET_KEY": "j", "DB_NAME": "d", "DB_USER": "u", "DB_PASSWORD": "p"}
+
+
+def test_weather_config_defaults():
+    config = load_config(BASE_ENV)
+    assert config["WEATHER_API_URL"] == "https://api.open-meteo.com/v1/forecast"
+    assert config["WEATHER_TIMEOUT_SECONDS"] == 5.0
+    assert config["WEATHER_FORECAST_DAYS"] == 5
+    assert config["WEATHER_CB_FAILURE_THRESHOLD"] == 3
+    assert config["WEATHER_CB_RECOVERY_SECONDS"] == 60
+
+
+def test_weather_config_overrides():
+    config = load_config(dict(BASE_ENV, WEATHER_TIMEOUT_SECONDS="2.5", WEATHER_FORECAST_DAYS="3",
+                              WEATHER_CB_FAILURE_THRESHOLD="5", WEATHER_CB_RECOVERY_SECONDS="120"))
+    assert config["WEATHER_TIMEOUT_SECONDS"] == 2.5
+    assert config["WEATHER_FORECAST_DAYS"] == 3
+    assert config["WEATHER_CB_FAILURE_THRESHOLD"] == 5
+    assert config["WEATHER_CB_RECOVERY_SECONDS"] == 120
+
+
+@pytest.mark.parametrize("name, value", [
+    ("WEATHER_TIMEOUT_SECONDS", "0"), ("WEATHER_TIMEOUT_SECONDS", "nan"), ("WEATHER_TIMEOUT_SECONDS", "abc"),
+    ("WEATHER_FORECAST_DAYS", "2"), ("WEATHER_FORECAST_DAYS", "6"),
+    ("WEATHER_CB_FAILURE_THRESHOLD", "0"), ("WEATHER_CB_RECOVERY_SECONDS", "0"),
+])
+def test_weather_config_rejects_bad_values(name, value):
+    with pytest.raises(ConfigError):
+        load_config(dict(BASE_ENV, **{name: value}))
