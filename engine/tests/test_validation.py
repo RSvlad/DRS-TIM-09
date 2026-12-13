@@ -2,7 +2,9 @@
 import pytest
 
 from app.errors import ValidationError
-from app.validation import Boolean, Float, IntegerList, QueryBoolean, QueryIntegerList, validate
+from app.validation import (
+    MAX_PAGE, PAGINATION, Boolean, Float, IntegerList, QueryBoolean, QueryInteger, QueryIntegerList, String, validate,
+)
 
 
 def test_float_prihvata_ceo_i_decimalni_broj():
@@ -58,6 +60,7 @@ def test_integer_list_najvise_stavki():
     with pytest.raises(ValidationError):
         validate({"ids": [1, 2, 3]}, {"ids": IntegerList(max_items=2)})
 
+
 @pytest.mark.parametrize("text, expected", [("true", True), ("false", False), ("TRUE", True), (" False ", False)])
 def test_query_boolean_prihvata_true_i_false(text, expected):
     assert validate({"x": text}, {"x": QueryBoolean()}) == {"x": expected}
@@ -74,12 +77,46 @@ def test_query_integer_list_cita_brojeve_odvojene_zarezom_bez_duplikata():
     assert validate({"x": "7"}, {"x": QueryIntegerList()}) == {"x": [7]}
 
 
-@pytest.mark.parametrize("text", ["a", "1,,2", "1,", ",1", "1.5", "0", "-3"])
+@pytest.mark.parametrize("text", ["a", "1,,2", "1,", ",1", "1.5", "0", "-3", "1_0", "+3", "\u0663", "1 2"])
 def test_query_integer_list_odbija_nevalidne_vrednosti(text):
     with pytest.raises(ValidationError):
         validate({"x": text}, {"x": QueryIntegerList()})
 
 
+@pytest.mark.parametrize("text", ["1_0", "+3", "\u0663", "1.5", "abc"])
+def test_query_integer_prihvata_samo_ascii_cifre(text):
+    # int() inace prihvata `1_0` (10), `+3` i cifre drugih pisama (arapska tri), a to nisu "celi brojevi" iz docstring-a.
+    with pytest.raises(ValidationError):
+        validate({"x": text}, {"x": QueryInteger()})
+
+
+def test_query_integer_prihvata_obican_ceo_broj_i_razmake():
+    assert validate({"x": " 12 "}, {"x": QueryInteger()}) == {"x": 12}
+
+
+def test_query_integer_ogranicava_gornju_granicu():
+    with pytest.raises(ValidationError):
+        validate({"x": "101"}, {"x": QueryInteger(max_value=100)})
+
+
+def test_pagination_ima_gornju_granicu_za_page():
+    assert validate({"page": str(MAX_PAGE)}, PAGINATION) == {"page": MAX_PAGE}
+    with pytest.raises(ValidationError) as err:
+        validate({"page": str(MAX_PAGE + 1)}, PAGINATION)
+    assert "page" in err.value.details
+
+
 def test_query_integer_list_ogranicava_broj_stavki():
     with pytest.raises(ValidationError):
         validate({"x": "1,2,3"}, {"x": QueryIntegerList(max_items=2)})
+
+
+def test_string_odbija_nul_znak():
+    # PostgreSQL ne prihvata NUL u tekstu: bez ove provere bi upit/upis bio 500 umesto 422.
+    with pytest.raises(ValidationError) as err:
+        validate({"name": "ab\x00cd"}, {"name": String()})
+    assert "name" in err.value.details
+
+
+def test_string_sa_min_length_nula_prihvata_samo_razmake_kao_prazan_tekst():
+    assert validate({"q": "   "}, {"q": String(min_length=0)}) == {"q": ""}
