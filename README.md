@@ -77,7 +77,9 @@ Bez `SMTP_HOST` poruke se samo ispisuju u log worker-a. Uputstvo i SMTP podesava
 
 Vremenska prognoza: `fetch_location_forecast(location)` iz `app/weather` preuzima trenutne uslove i prognozu za
 3-5 dana sa Open-Meteo API-ja (samo engine zove API). Svaki poziv ima timeout, a circuit breaker sa stanjem u
-Redis-u prestaje da zove API posle niza gresaka; tada se baca `WeatherUnavailable` (503). Provera iz terminala:
+Redis-u prestaje da zove API posle niza gresaka; tada se baca `WeatherUnavailable` (503). Aplikacija koristi
+`get_location_forecast(location)`: prognoza se kesira u Redis-u (TTL), a kada API nije dostupan vraca se poslednji
+podatak iz kesa sa `stale: true` ili, ako ga nema, `available: false` i poruka (bez greske). Provera iz terminala:
 `flask --app wsgi weather forecast 44.8 20.4` i `flask --app wsgi weather status`. Detalji i podesavanja:
 [docs/vremenski-api.md](docs/vremenski-api.md).
 

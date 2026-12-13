@@ -1,10 +1,20 @@
-# Vremenski API (Open-Meteo): timeout i circuit breaker
+# Vremenski API (Open-Meteo): timeout, circuit breaker i kes
 
 Prognozu preuzima **iskljucivo engine** (`engine/app/weather/`), sa javnog API-ja
 [Open-Meteo](https://open-meteo.com/en/docs) koji ne trazi kljuc. Klijent u pregledacu nikad ne zove API direktno.
-Kesiranje i prikaz poslednjeg podatka kada API nije dostupan su zadatak #32, ocena povoljnosti #33, REST ruta #34.
+Ocena povoljnosti je zadatak #33, REST ruta #34.
 
 ## Upotreba
+
+Aplikacija (ruta, ocena) koristi prognozu **kroz kes** (vidi [Kes i fallback](#kes-i-fallback)):
+
+```python
+from app.weather import get_location_forecast
+
+result = get_location_forecast(location)   # nikad ne baca WeatherUnavailable
+```
+
+Direktan poziv API-ja, bez kesa (baca izuzetak kada API nije dostupan):
 
 ```python
 from app.weather import WeatherUnavailable, fetch_location_forecast
@@ -36,6 +46,44 @@ Rezultat (spreman za JSON i kes):
 - `wind_direction` je smer **odakle** duva vetar (0 = sever, 90 = istok). `pressure` je pritisak sveden na
   nivo mora (`pressure_msl`, kao u vremenskim izvestajima); dnevni je prosek za dan. `weather_code` je WMO kod.
 - Vremena u `current.time` i `daily.date` su u lokalnoj vremenskoj zoni lokacije; `fetched_at` je UTC.
+
+## Kes i fallback
+
+`get_forecast(latitude, longitude)` / `get_location_forecast(location)` (`engine/app/weather/cache.py`):
+
+1. Ako je u Redis-u svez podatak za koordinate, vraca se odmah; API se ne zove.
+2. Inace se zove API (timeout + circuit breaker), a uspesan odgovor se upisuje u kes.
+3. Ako API nije dostupan (bilo koji razlog, i otvoren krug), vraca se **poslednji podatak** iz kesa uz napomenu
+   da mozda nije aktuelan; ako ga nema, poruka da prognoza trenutno nije dostupna.
+
+Rezultat je uvek obican recnik (nikad 503), pa ruta odgovara sa 200 i ostatak stranice radi normalno:
+
+| Slucaj                      | `available` | `stale` | `from_cache` | `message`                         | `forecast` |
+|-----------------------------|-------------|---------|--------------|-----------------------------------|------------|
+| svez podatak sa API-ja      | `true`      | `false` | `false`      | `null`                            | prognoza   |
+| svez podatak iz kesa        | `true`      | `false` | `true`       | `null`                            | prognoza   |
+| API nedostupan, ima u kesu  | `true`      | `true`  | `true`       | podatak mozda nije aktuelan       | prognoza   |
+| API nedostupan, nema u kesu | `false`     | `false` | `false`      | prognoza trenutno nije dostupna   | `null`     |
+
+`forecast` je oblika opisanog gore; `forecast.fetched_at` (UTC) kaze kada je podatak preuzet, pa klijent uz
+`stale: true` moze da prikaze npr. "podatak od 13.12. u 11:30". Kod starog podatka neki dani u `daily` mogu biti prosli.
+
+Kljucevi u Redis-u (koordinate zaokruzene na 4 decimale, oko 11 m; `-0.0` se pise kao `0.0000`):
+
+| Kljuc                           | TTL                           | Namena                                         |
+|---------------------------------|-------------------------------|------------------------------------------------|
+| `weather:forecast:<lat>:<lon>`  | `WEATHER_CACHE_TTL_SECONDS`   | svez podatak; dok postoji, API se ne zove      |
+| `weather:last:<lat>:<lon>`      | `WEATHER_CACHE_STALE_SECONDS` | poslednji uspesan odgovor, samo za fallback    |
+
+Oba kljuca se upisuju zajedno (pipeline) posle svakog uspesnog poziva, pa `last` uvek ima najnoviji podatak.
+
+**Strategija invalidacije:** prognoza zavisi samo od koordinata, a one su deo kljuca. Kada autor promeni koordinate
+lokacije, sledeci zahtev koristi novi kljuc, a stari sam istekne (TTL). Rucna invalidacija zato nije potrebna;
+starost podatka ogranicava TTL (podrazumevano 30 min za svez, 3 dana za poslednji podatak). Za rucno brisanje postoji
+`flask weather clear-cache`.
+
+Ako Redis nije dostupan, kes se preskace: prognoza se uzima direktno sa API-ja (a ako ni on ne radi, `available: false`).
+Neispravan sadrzaj kljuca se ignorise kao da ga nema.
 
 ## Timeout
 
@@ -78,19 +126,28 @@ breaker ne blokira prognozu: poziv ide ka API-ju (uz timeout), a problem se upis
 | `WEATHER_FORECAST_DAYS`        | `5`                                      | 3 - 5     |
 | `WEATHER_CB_FAILURE_THRESHOLD` | `3`                                      | 1 - 100   |
 | `WEATHER_CB_RECOVERY_SECONDS`  | `60`                                     | 1 - 86400 |
+| `WEATHER_CACHE_TTL_SECONDS`    | `1800` (30 min)                          | 60 - 86400 |
+| `WEATHER_CACHE_STALE_SECONDS`  | `259200` (3 dana)                        | TTL svezeg - 2592000 (30 dana) |
 
 Vrednost van opsega zaustavlja start engine-a sa jasnom porukom.
 
 ## Provera iz terminala
 
 ```powershell
-docker compose exec engine flask --app wsgi weather forecast 44.8 20.4   # prognoza + stanje breaker-a
-docker compose exec engine flask --app wsgi weather status               # samo stanje
-docker compose exec engine flask --app wsgi weather reset                # rucno zatvara krug
+docker compose exec engine flask --app wsgi weather forecast 44.8 20.4            # kroz kes, kao aplikacija
+docker compose exec engine flask --app wsgi weather forecast --direct 44.8 20.4   # direktno API, bez kesa
+docker compose exec engine flask --app wsgi weather status                        # stanje breaker-a
+docker compose exec engine flask --app wsgi weather reset                         # rucno zatvara krug
+docker compose exec engine flask --app wsgi weather clear-cache                   # brise kes prognoze
 ```
 
 Negativne koordinate idu posle `--`, npr. `weather forecast -- -33.9 18.4`.
 
 Demonstracija otvaranja kruga: podesiti `WEATHER_API_URL` na adresu koja ne odgovara (npr. `http://10.255.255.1/`)
 i `WEATHER_TIMEOUT_SECONDS=1`, pa pozvati `weather forecast` tri puta: posle treceg timeout-a krug je `open`,
-a sledeci poziv odmah vraca `circuit_open` bez cekanja.
+a sledeci poziv odmah vraca `circuit_open` bez cekanja (ovde koristiti `--direct`, inace odgovor dolazi iz kesa).
+
+Demonstracija fallback-a: sa ispravnim URL-om pozvati `weather forecast 44.8 20.4` (podatak ulazi u kes), obrisati
+svez kljuc (`docker compose exec redis redis-cli DEL weather:forecast:44.8000:20.4000`) ili sacekati TTL, pa sa
+pokvarenim URL-om ponovo pozvati `weather forecast 44.8 20.4`: odgovor ima `"stale": true` i poslednji podatak.
+Za koordinate kojih nema u kesu odgovor je `"available": false` sa porukom da prognoza nije dostupna.

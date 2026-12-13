@@ -73,6 +73,14 @@ def load_config(env: Optional[Mapping[str, str]] = None) -> Dict[str, Any]:
 
     max_image_bytes = _int(env, "MAX_IMAGE_MB", 5) * 1024 * 1024
 
+    # Kes prognoze (#32): svez podatak vazi WEATHER_CACHE_TTL_SECONDS, a poslednji podatak za fallback se cuva
+    # WEATHER_CACHE_STALE_SECONDS (mora biti bar koliko i svez, inace fallback ne bi imao sta da vrati).
+    weather_cache_ttl = _in_range(
+        "WEATHER_CACHE_TTL_SECONDS", _int(env, "WEATHER_CACHE_TTL_SECONDS", 30 * 60), 60, 24 * 3600)
+    weather_cache_stale = _in_range(
+        "WEATHER_CACHE_STALE_SECONDS", _int(env, "WEATHER_CACHE_STALE_SECONDS", 3 * 24 * 3600),
+        weather_cache_ttl, 30 * 24 * 3600)
+
     return {
         "SECRET_KEY": env["SECRET_KEY"],
         "JWT_SECRET_KEY": env["JWT_SECRET_KEY"],
@@ -103,4 +111,6 @@ def load_config(env: Optional[Mapping[str, str]] = None) -> Dict[str, Any]:
             "WEATHER_CB_FAILURE_THRESHOLD", _int(env, "WEATHER_CB_FAILURE_THRESHOLD", 3), 1, 100),
         "WEATHER_CB_RECOVERY_SECONDS": _in_range(
             "WEATHER_CB_RECOVERY_SECONDS", _int(env, "WEATHER_CB_RECOVERY_SECONDS", 60), 1, 24 * 3600),
+        "WEATHER_CACHE_TTL_SECONDS": weather_cache_ttl,
+        "WEATHER_CACHE_STALE_SECONDS": weather_cache_stale,
     }
