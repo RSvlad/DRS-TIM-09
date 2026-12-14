@@ -35,6 +35,8 @@ from flask import request
 from .errors import ValidationError
 
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+# Ceo broj iz query stringa: samo ASCII cifre (int() inace prihvata i `1_0`, `+3` i cifre drugih pisama).
+_QUERY_INT_RE = re.compile(r"-?[0-9]+")
 
 
 class Field:
@@ -57,6 +59,8 @@ class String(Field):
     def clean(self, value: Any) -> str:
         if not isinstance(value, str):
             raise ValueError("Vrednost mora biti tekst.")
+        if "\x00" in value:  # PostgreSQL ne prihvata NUL znak u tekstu (bila bi 500 umesto 422)
+            raise ValueError("Vrednost sadrzi nedozvoljen znak.")
         value = value.strip()
         if len(value) < self.min_length:
             raise ValueError("Vrednost mora imati najmanje {} karaktera.".format(self.min_length))
@@ -125,11 +129,51 @@ class QueryInteger(Integer):
 
     def clean(self, value: Any) -> int:
         if isinstance(value, str):
-            try:
-                value = int(value.strip())
-            except ValueError:
+            if not _QUERY_INT_RE.fullmatch(value.strip()):
                 raise ValueError("Vrednost mora biti ceo broj.")
+            value = int(value.strip())
         return super().clean(value)
+
+
+class QueryBoolean(Field):
+    """Logicka vrednost iz query stringa: samo tekst `true` ili `false` (bez obzira na velika/mala slova)."""
+
+    def clean(self, value: Any) -> bool:
+        if isinstance(value, bool):
+            return value
+        if isinstance(value, str) and value.strip().lower() in ("true", "false"):
+            return value.strip().lower() == "true"
+        raise ValueError("Vrednost mora biti true ili false.")
+
+
+class QueryIntegerList(Field):
+    """Lista celih brojeva iz query stringa, odvojenih zarezom (`?species_id=1,4,7`).
+
+    Ponovljen parametar (`?species_id=1&species_id=4`) isto je sto i `?species_id=1,4`: `validate_args` spaja vrednosti.
+    Duplikati se uklanjaju, redosled ostaje.
+    """
+
+    def __init__(self, required: bool = True, min_value: int = 1, max_items: int = 20) -> None:
+        super().__init__(required)
+        self.min_value = min_value
+        self.max_items = max_items
+
+    def clean(self, value: Any) -> list:
+        if not isinstance(value, str):
+            raise ValueError("Vrednost mora biti lista celih brojeva odvojenih zarezom.")
+        numbers = []
+        for part in value.split(","):
+            part = part.strip()
+            if not _QUERY_INT_RE.fullmatch(part):
+                raise ValueError("Vrednost mora biti lista celih brojeva odvojenih zarezom.")
+            number = int(part)
+            if number < self.min_value:
+                raise ValueError("Brojevi ne mogu biti manji od {}.".format(self.min_value))
+            numbers.append(number)
+        unique = list(dict.fromkeys(numbers))
+        if len(unique) > self.max_items:
+            raise ValueError("Moze se navesti najvise {}.".format(self.max_items))
+        return unique
 
 
 class Float(Field):
@@ -249,15 +293,26 @@ def validate_request(schema: Mapping[str, Field]) -> Dict[str, Any]:
 
 
 def validate_args(schema: Mapping[str, Field]) -> Dict[str, Any]:
-    """Kao `validate_request`, ali za query string. Za ponovljen parametar uzima se prva vrednost."""
-    return validate(request.args.to_dict(), schema)
+    """Kao `validate_request`, ali za query string.
+
+    Za ponovljen parametar uzima se prva vrednost, osim za `QueryIntegerList`, gde se sve vrednosti spajaju zarezom
+    (`?species_id=1&species_id=4` -> `1,4`).
+    """
+    args: Dict[str, Any] = {}
+    for name in request.args:
+        values = request.args.getlist(name)
+        field = schema.get(name)
+        args[name] = ",".join(values) if isinstance(field, QueryIntegerList) else values[0]
+    return validate(args, schema)
 
 
-# Paginacija lista: `page` od 1, `per_page` od 1 do MAX_PER_PAGE. Oba su opciona (podrazumevano 1 i DEFAULT_PER_PAGE);
-# strana posle poslednje nije greska, vraca praznu listu.
+# Paginacija lista: `page` od 1 do MAX_PAGE, `per_page` od 1 do MAX_PER_PAGE. Oba su opciona (podrazumevano 1 i
+# DEFAULT_PER_PAGE); strana posle poslednje nije greska, vraca praznu listu. Gornja granica za `page` treba jer se
+# OFFSET racuna kao (page - 1) * per_page, a preveliki broj ne staje u bigint (PostgreSQL bi vratio gresku, tj. 500).
 DEFAULT_PER_PAGE = 20
 MAX_PER_PAGE = 100
+MAX_PAGE = 10 ** 6
 PAGINATION = {
-    "page": QueryInteger(required=False, min_value=1),
+    "page": QueryInteger(required=False, min_value=1, max_value=MAX_PAGE),
     "per_page": QueryInteger(required=False, min_value=1, max_value=MAX_PER_PAGE),
 }

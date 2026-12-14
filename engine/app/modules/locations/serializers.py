@@ -38,3 +38,15 @@ def serialize_location(location: Location) -> Dict[str, Any]:
         "created_at": location.created_at.isoformat(),
         "updated_at": location.updated_at.isoformat(),
     }
+
+
+# Polja koja su vazna samo na stranici lokacije; lista ih ne vraca (duzi tekstovi, nepotrebni za karticu).
+_DETAIL_ONLY_FIELDS = ("equipment", "technique")
+
+
+def serialize_location_summary(location: Location) -> Dict[str, Any]:
+    """Laksi oblik za listu: isti kao `serialize_location`, ali bez opreme i tehnike."""
+    data = serialize_location(location)
+    for field in _DETAIL_ONLY_FIELDS:
+        del data[field]
+    return data
