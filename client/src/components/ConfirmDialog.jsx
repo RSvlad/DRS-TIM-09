@@ -25,8 +25,26 @@ export default function ConfirmDialog({
     if (!busy) onCancel();
   };
 
+  // Browser ponekad zatvori <dialog> mimo `cancel` dogadjaja (npr. drugi Esc u Chrome-u bez korisnicke aktivacije
+  // se ne moze otkazati). Bez ovoga `open` ostaje true, a dijalog zatvoren, pa ga efekat vise ne bi otvorio.
+  const handleClose = () => {
+    if (!open) return; // zatvorio ga je roditelj
+    const dialog = dialogRef.current;
+    if (busy) {
+      if (!dialog.open) dialog.showModal(); // akcija traje: ostaje otvoren da se vidi ishod (npr. greska)
+    } else {
+      onCancel();
+    }
+  };
+
   return (
-    <dialog ref={dialogRef} className="dialog" aria-labelledby="confirm-title" onCancel={handleCancel}>
+    <dialog
+      ref={dialogRef}
+      className="dialog"
+      aria-labelledby="confirm-title"
+      onCancel={handleCancel}
+      onClose={handleClose}
+    >
       {open && (
         <>
           <h2 id="confirm-title">{title}</h2>
