@@ -33,6 +33,30 @@ describe("lista lokacija", () => {
     });
   });
 
+  it("q iz adrese sa samim razmacima se ne salje serveru", async () => {
+    renderAt("/locations?q=%20%20");
+    expect(await screen.findByText("Dunav kod Zemuna")).toBeTruthy();
+    expect(lastListParams()).toEqual({ page: 1, per_page: 12 });
+  });
+
+  it("ukucan tekst pretrage ide uz promenu filtera", async () => {
+    const user = userEvent.setup();
+    renderAt("/locations");
+    await screen.findByText("Dunav kod Zemuna");
+    await user.type(screen.getByLabelText("Naziv"), " dunav ");
+    await user.selectOptions(screen.getByLabelText("Tip vode"), "reka");
+    expect(lastListParams()).toMatchObject({ page: 1, q: "dunav", water_type: "reka" });
+    expect(screen.getByLabelText("Naziv").value).toBe("dunav"); // polje prikazuje ono sto je primenjeno
+  });
+
+  it("promena strane ne primenjuje neposlat tekst pretrage", async () => {
+    const user = userEvent.setup();
+    renderAt("/locations?q=sava");
+    await user.type(await screen.findByLabelText("Naziv"), "x");
+    await user.click(screen.getByRole("button", { name: "Sledeca" }));
+    expect(lastListParams()).toMatchObject({ page: 2, q: "sava" });
+  });
+
   it("promena strane i filtera salje nov zahtev; filter vraca na prvu stranu", async () => {
     const user = userEvent.setup();
     renderAt("/locations");

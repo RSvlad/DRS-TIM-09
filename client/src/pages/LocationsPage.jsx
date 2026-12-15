@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+﻿import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import api from "../services/api";
 import { useAuth } from "../hooks/useAuth";
@@ -24,7 +24,7 @@ function readParams(searchParams) {
     .slice(0, LOCATION_LIMITS.species.max);
   return {
     page: Number.isInteger(page) && page > 0 ? page : 1,
-    q: (searchParams.get("q") || "").slice(0, MAX_QUERY_LENGTH),
+    q: (searchParams.get("q") || "").trim().slice(0, MAX_QUERY_LENGTH),
     waterType: WATER_TYPES.some((o) => o.value === waterType) ? waterType : "",
     difficulty: DIFFICULTIES.some((o) => o.value === difficulty) ? difficulty : "",
     species,
@@ -89,8 +89,10 @@ export default function LocationsPage() {
     load();
   }, [load]);
 
+  // Ukucan, a neposlat tekst pretrage ide uz svaku promenu filtera (da polje i lista ostanu usaglaseni).
+  // Za promenu strane se `q` zadaje iz adrese (goToPage), da se ne bi menjala pretraga i strana odjednom.
   function updateParams(changes) {
-    const next = { page, q, waterType, difficulty, species, tags, ...changes };
+    const next = { page, q: search.trim().slice(0, MAX_QUERY_LENGTH), waterType, difficulty, species, tags, ...changes };
     const params = new URLSearchParams();
     if (next.page > 1) params.set("page", String(next.page));
     if (next.q) params.set("q", next.q);
@@ -102,6 +104,7 @@ export default function LocationsPage() {
   }
 
   const toggle = (list, value) => (list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
+  const goToPage = (target) => updateParams({ page: target, q });
 
   const handleSearch = (event) => {
     event.preventDefault();
@@ -224,7 +227,7 @@ export default function LocationsPage() {
               <button
                 type="button"
                 className="button-secondary"
-                onClick={() => updateParams({ page: page - 1 })}
+                onClick={() => goToPage(page - 1)}
                 disabled={page <= 1 || loading}
               >
                 Prethodna
@@ -233,7 +236,7 @@ export default function LocationsPage() {
               <button
                 type="button"
                 className="button-secondary"
-                onClick={() => updateParams({ page: page + 1 })}
+                onClick={() => goToPage(page + 1)}
                 disabled={page >= data.pages || loading}
               >
                 Sledeca

@@ -24,6 +24,7 @@ const renderAt = (url) =>
   );
 
 beforeEach(() => {
+  auth.user = { id: 3 };
   toast.error.mockClear();
   api.get.mockReset().mockImplementation(async (url) =>
     url === "/locations/species" ? { data: { items: [{ id: 1, name: "som" }] } } : { data: { location } }
@@ -71,6 +72,5 @@ describe("forma lokacije", () => {
     auth.user = { id: 99 };
     renderAt("/locations/7/edit");
     expect(await screen.findByText("Samo autor lokacije moze da je menja.")).toBeTruthy();
-    auth.user = { id: 3 };
   });
 });
