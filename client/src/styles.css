@@ -284,3 +284,35 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
 .stat-label { font-size: 0.85rem; color: var(--muted); font-weight: 600; }
 .stat-value { font-size: 1.9rem; font-weight: 700; color: var(--primary); line-height: 1.1; }
 .report-intro { margin-bottom: 1rem; }
+
+/* Lokacije: lista, detalj i forma (#26) */
+.page-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.location-filters-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0 1rem; }
+.check-group { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; margin: 0 0 1rem; padding: 0; border: none; }
+.check-group legend { padding: 0; margin-bottom: 0.35rem; font-weight: 600; }
+.check { display: inline-flex; align-items: center; gap: 0.35rem; }
+.check-group .field-hint, .check-group .field-error { flex-basis: 100%; }
+.location-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 1rem; }
+.location-grid[aria-busy="true"] { opacity: 0.6; }
+.location-card { display: flex; flex-direction: column; overflow: hidden; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+.location-card-image { display: flex; align-items: center; justify-content: center; height: 160px; background: var(--bg); text-decoration: none; }
+.location-card-image img { width: 100%; height: 100%; object-fit: cover; }
+.location-card-noimage { color: var(--muted); font-size: 0.9rem; }
+.location-card-body { padding: 1rem; overflow-wrap: anywhere; }
+.location-card-body h2 { margin: 0 0 0.35rem; font-size: 1.1rem; }
+.location-card-meta, .location-card-species { margin: 0 0 0.35rem; }
+.location-card-meta { color: var(--muted); }
+.tag-list { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.5rem 0; padding: 0; list-style: none; }
+.location-header { display: flex; flex-wrap: wrap; gap: 1.5rem; margin-bottom: 1.5rem; overflow-wrap: anywhere; }
+.location-header h1 { margin: 0; }
+.location-image { width: 320px; max-width: 100%; max-height: 240px; object-fit: cover; border-radius: 8px; }
+.location-actions { display: flex; gap: 0.5rem; margin-top: 0.75rem; }
+.location-facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.35rem 1rem; }
+.location-facts dt { color: var(--muted); font-weight: 600; }
+.location-facts dd { margin: 0; }
+.location-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.location-image-preview { display: block; max-width: 200px; margin-bottom: 1rem; border-radius: 8px; }
+.placeholder-card { border-style: dashed; }
+@media (max-width: 480px) {
+  .location-facts { grid-template-columns: 1fr; }
+}
