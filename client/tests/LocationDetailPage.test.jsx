@@ -6,7 +6,7 @@ import api from "../src/services/api";
 import LocationDetailPage from "../src/pages/LocationDetailPage";
 import { location } from "./fixtures";
 
-vi.mock("../src/services/api", () => ({ default: { get: vi.fn(), delete: vi.fn() } }));
+vi.mock("../src/services/api", () => ({ default: { get: vi.fn(), put: vi.fn(), delete: vi.fn() } }));
 const auth = { user: null };
 vi.mock("../src/hooks/useAuth", () => ({ useAuth: () => auth }));
 const toast = { success: vi.fn(), error: vi.fn(), info: vi.fn() };
@@ -24,7 +24,10 @@ const renderPage = () =>
 
 beforeEach(() => {
   auth.user = null;
-  api.get.mockReset().mockResolvedValue({ data: { location } });
+  api.get.mockReset().mockImplementation((url) =>
+    Promise.resolve({ data: url.endsWith("/rating") ? { average_rating: null, rating_count: 0, my_rating: null } : { location } })
+  );
+  api.put.mockReset();
   api.delete.mockReset().mockResolvedValue({});
 });
 
@@ -47,6 +50,17 @@ describe("stranica lokacije", () => {
     await user.click(screen.getByRole("button", { name: "Obrisi lokaciju", hidden: true }));
     expect(api.delete).toHaveBeenCalledWith("/locations/7");
     expect(await screen.findByText("lista")).toBeTruthy();
+  });
+
+  it("posle ocene zaglavlje dobija novi prosek", async () => {
+    auth.user = { id: 99 };
+    api.put.mockResolvedValue({ data: { average_rating: 4, rating_count: 1, my_rating: 4 } });
+    const user = userEvent.setup();
+    renderPage();
+    expect(await screen.findByText("Jos nema ocena")).toBeTruthy();
+    await user.click(await screen.findByRole("button", { name: "Oceni 4 od 5" }));
+    expect(await screen.findByLabelText("Prosecna ocena 4,0 od 5, 1 ocena")).toBeTruthy();
+    expect(screen.queryByText("Jos nema ocena")).toBeNull();
   });
 
   it("za nepostojecu lokaciju javlja gresku", async () => {
