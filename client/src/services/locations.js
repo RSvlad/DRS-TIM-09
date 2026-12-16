@@ -26,3 +26,18 @@ export function formatCoordinates(latitude, longitude) {
 export function formatHours(hours) {
   return hours === 1 ? "1 sat" : `${hours} h`;
 }
+
+export const RATING_VALUES = [1, 2, 3, 4, 5];
+
+/** Prosecna ocena sa jednom decimalom i zarezom: 4.67 -> "4,7". */
+export function formatRating(average) {
+  return average.toFixed(1).replace(".", ",");
+}
+
+/** Broj ocena sa ispravnim oblikom reci: 1 ocena, 2 ocene, 5 ocena, 21 ocena, 22 ocene, 12 ocena. */
+export function ratingCountLabel(count) {
+  const last = count % 10;
+  const lastTwo = count % 100;
+  const few = last >= 2 && last <= 4 && (lastTwo < 12 || lastTwo > 14);
+  return `${count} ${few ? "ocene" : "ocena"}`;
+}

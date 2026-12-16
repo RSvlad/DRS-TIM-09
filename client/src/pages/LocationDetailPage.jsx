@@ -8,6 +8,8 @@ import LocationTags from "../components/locations/LocationTags";
 import FollowButton from "../components/follow/FollowButton";
 import WeatherForecast from "../components/weather/WeatherForecast";
 import LocationCatches from "../components/catches/LocationCatches";
+import LocationRating from "../components/locations/LocationRating";
+import RatingSummary from "../components/locations/RatingSummary";
 import { SEASONS, TIMES_OF_DAY, assetUrl } from "../services/config";
 import {
   difficultyLabel, formatCoordinates, formatHours, mapUrl, optionLabel, speciesNames, waterTypeLabel,
@@ -83,6 +85,9 @@ export default function LocationDetailPage() {
   if (!location) return <p>Ucitavanje...</p>;
 
   const isOwner = Boolean(user) && user.id === location.author.id;
+  // Posle davanja ili brisanja ocene zaglavlje dobija novi prosek bez ponovnog ucitavanja lokacije.
+  const handleRatingChange = ({ average_rating: average, rating_count: count }) =>
+    setLocation((current) => ({ ...current, average_rating: average, rating_count: count }));
   const { latitude, longitude } = location;
 
   return (
@@ -97,6 +102,9 @@ export default function LocationDetailPage() {
           <h1>{location.name}</h1>
           <p className="profile-meta">
             Autor: {location.author.first_name} {location.author.last_name} · Dodato {formatDate(location.created_at)}
+          </p>
+          <p className="location-card-rating">
+            <RatingSummary average={location.average_rating} count={location.rating_count} />
           </p>
           <LocationTags location={location} />
           <div className="location-actions">
@@ -139,6 +147,7 @@ export default function LocationDetailPage() {
 
       <WeatherForecast locationId={location.id} lat={latitude} lon={longitude} />
       <LocationCatches locationId={location.id} />
+      <LocationRating location={location} onSummaryChange={handleRatingChange} />
 
       <ConfirmDialog
         open={confirmDelete}

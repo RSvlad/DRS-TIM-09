@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { assetUrl } from "../../services/config";
 import { difficultyLabel, speciesNames, waterTypeLabel } from "../../services/locations";
 import LocationTags from "./LocationTags";
+import RatingSummary from "./RatingSummary";
 
 /** Kartica lokacije u listi (stavka iz GET /locations). */
 export default function LocationCard({ location }) {
@@ -20,6 +21,9 @@ export default function LocationCard({ location }) {
       <div className="location-card-body">
         <h2><Link to={url}>{name}</Link></h2>
         <p className="location-card-meta">{waterTypeLabel(waterType)} · Tezina: {difficultyLabel(difficulty).toLowerCase()}</p>
+        <p className="location-card-rating">
+          <RatingSummary average={location.average_rating} count={location.rating_count} />
+        </p>
         <p className="location-card-species">{speciesNames(species)}</p>
         <LocationTags location={location} />
         <p className="field-hint">Autor: {author.first_name} {author.last_name}</p>
