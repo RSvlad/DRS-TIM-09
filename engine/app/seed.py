@@ -15,7 +15,7 @@ from flask import Flask
 from werkzeug.security import generate_password_hash
 
 from .extensions import db
-from .models import FishSpecies, Location, Role, User
+from .models import FishSpecies, Location, LocationRating, Role, User
 from .modules.locations.cache import invalidate_location_caches
 
 # Ista lozinka za sve test naloge; ispunjava pravila jacine iz validation.Password.
@@ -89,10 +89,52 @@ def seed_locations() -> Tuple[int, int]:
     return created, len(TEST_LOCATIONS) - created
 
 
+# (imejl ocenjivaca, naziv lokacije, ocena). Autori ne ocenjuju svoje lokacije (#21).
+TEST_RATINGS = (
+    ("ribolovac1@ribolov.test", "Dunav kod Zemuna", 4),
+    ("ribolovac2@ribolov.test", "Dunav kod Zemuna", 3),
+    ("autor2@ribolov.test", "Dunav kod Zemuna", 4),
+    ("ribolovac1@ribolov.test", "Savsko jezero", 3),
+    ("ribolovac3@ribolov.test", "Savsko jezero", 4),
+    ("ribolovac2@ribolov.test", "Tisa kod Titela", 5),
+    ("ribolovac3@ribolov.test", "Tisa kod Titela", 4),
+    ("ribolovac1@ribolov.test", "Uvac", 5),
+    ("ribolovac2@ribolov.test", "Uvac", 5),
+    ("autor1@ribolov.test", "Uvac", 4),
+)
+
+
+def seed_ratings() -> Tuple[int, int]:
+    """Ocene test lokacija. Postojeca ocena se ne menja; bez korisnika ili lokacije ocena se preskace."""
+    users = {u.email: u for u in User.query.filter(User.email.in_([row[0] for row in TEST_RATINGS]))}
+    # Lokacija se trazi po autoru i nazivu, da se ne oceni tudja lokacija istog naziva.
+    authors = {row[1]: row[0] for row in TEST_LOCATIONS}
+    locations = {
+        location.name: location
+        for location in Location.query.filter(Location.name.in_(list(authors)))
+        if location.author.email == authors[location.name]
+    }
+
+    created = 0
+    for email, name, value in TEST_RATINGS:
+        user, location = users.get(email), locations.get(name)
+        if user is None or location is None:
+            continue
+        if LocationRating.query.filter_by(location_id=location.id, user_id=user.id).first():
+            continue
+        db.session.add(LocationRating(location_id=location.id, user_id=user.id, value=value))
+        created += 1
+    db.session.commit()
+    if created:
+        invalidate_location_caches()
+    return created, len(TEST_RATINGS) - created
+
+
 # Redosled je bitan: entitet ide posle onih na koje se poziva.
 SEEDERS = (
     ("korisnici", seed_users),
     ("lokacije", seed_locations),
+    ("ocene", seed_ratings),
 )
 
 
