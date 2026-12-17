@@ -16,6 +16,7 @@ from sqlalchemy.orm import joinedload, selectinload
 from ...errors import ForbiddenError, NotFoundError, ValidationError
 from ...extensions import db
 from ...models.location import DIFFICULTIES, SEASONS, TIMES_OF_DAY, WATER_TYPES, FishSpecies, Location
+from ...models.catch import Catch
 from ...models.user import Role
 from ...validation import (
     DEFAULT_PER_PAGE, PAGINATION, Boolean, Choice, Float, Integer, IntegerList, QueryBoolean, QueryInteger,
@@ -180,9 +181,14 @@ def update_location(location_id: int):
 def delete_location(location_id: int):
     location = _get_own_location(location_id)
     image_id = location.image_id
+    catch_image_ids = [image_id for (image_id,) in db.session.query(Catch.image_id).filter(
+        Catch.location_id == location.id, Catch.image_id.isnot(None)
+    ).all()]
     db.session.delete(location)  # brisu se i veze sa vrstama riba (location_fish)
     db.session.flush()
     uploads.delete_image(image_id)  # slika se brise posle lokacije, da ne pukne spoljni kljuc
+    for catch_image_id in catch_image_ids:
+        uploads.delete_image(catch_image_id)
     db.session.commit()
     return "", 204
 

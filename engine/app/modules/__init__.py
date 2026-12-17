@@ -9,6 +9,7 @@ from flask import Flask
 def register_blueprints(app: Flask) -> None:
     from .admin import bp as admin_bp
     from .auth import bp as auth_bp
+    from .catches import bp as catches_bp
     from .health import bp as health_bp
     from .locations import bp as locations_bp
     from .role_requests import bp as role_requests_bp
@@ -17,6 +18,7 @@ def register_blueprints(app: Flask) -> None:
 
     app.register_blueprint(admin_bp)
     app.register_blueprint(auth_bp)
+    app.register_blueprint(catches_bp)
     app.register_blueprint(health_bp)
     app.register_blueprint(locations_bp)
     app.register_blueprint(role_requests_bp)
