@@ -39,5 +39,9 @@ Samo za razvoj i odbranu: ne pokretati na sistemu sa pravim korisnicima, jer su 
 
 ## Sta je trenutno u skripti
 
-Samo korisnici. Lokacije, ocene, komentari i ulovi se dodaju kada njihovi modeli stignu (#19-#28): za svaki entitet
-funkcija u `seed.py` i stavka u `SEEDERS`, a ovde dopuniti spisak.
+- Korisnici: nalozi iz tabele iznad.
+- Lokacije: po dve za `autor1` (Dunav kod Zemuna, Savsko jezero) i `autor2` (Tisa kod Titela, Uvac).
+- Ocene: 10 ocena na tim lokacijama (ribolovci i drugi autor).
+
+Komentari (#23) i ulovi (#27) se dodaju kada njihovi modeli stignu: za svaki entitet funkcija u `seed.py`
+i stavka u `SEEDERS`, a ovde dopuniti spisak.
