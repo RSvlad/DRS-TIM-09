@@ -7,7 +7,7 @@ class Catch(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
-    location_id = db.Column(db.Integer, db.ForeignKey("locations.id", ondelete="CASCADE"), nullable=False, index=True)
+    location_id = db.Column(db.Integer, db.ForeignKey("locations.id", ondelete="RESTRICT"), nullable=False, index=True)
     species_id = db.Column(db.Integer, db.ForeignKey("fish_species.id"), nullable=False, index=True)
     weight_kg = db.Column(db.Float(53), nullable=False)
     length_cm = db.Column(db.Float(53), nullable=False)

@@ -1,0 +1,192 @@
+"""Dnevnik ulova (#27): vlasnistvo, validacija, slike, lokacije i izvestaj."""
+import io
+from datetime import date
+
+import pytest
+from sqlalchemy import event
+
+from app.extensions import db
+from app.models import Catch, FishSpecies, Image, Location, Role
+from app.modules.catches import routes as catch_routes
+from app.reports.stats import catch_count, most_caught_species
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 20
+
+
+@pytest.fixture
+def author(make_user):
+    return make_user(Role.AUTOR)
+
+
+@pytest.fixture
+def fisherman(make_user):
+    return make_user(Role.RIBOLOVAC)
+
+
+@pytest.fixture
+def location(author):
+    species = FishSpecies.query.filter_by(name="som").one()
+    location = Location(
+        author_id=author.id, name="Dunav", latitude=44.8, longitude=20.4, water_type="reka",
+        season="leto", time_of_day="dan", trip_duration_hours=4, difficulty="srednji",
+        recommended_anglers=2, equipment="Stap", technique="Sa dna", species=[species],
+    )
+    db.session.add(location)
+    db.session.commit()
+    return location
+
+
+def payload(location, **changes):
+    data = {
+        "species_id": FishSpecies.query.filter_by(name="som").one().id,
+        "location_id": location.id,
+        "weight_kg": 3.25,
+        "length_cm": 72.5,
+        "caught_at": date.today().isoformat(),
+    }
+    data.update(changes)
+    return data
+
+
+def make_catch(user, location, species="som", **changes):
+    fish = FishSpecies.query.filter_by(name=species).one()
+    data = payload(location, species_id=fish.id, **changes)
+    catch = Catch(user_id=user.id, species_id=fish.id, **{
+        "location_id": data["location_id"], "weight_kg": data["weight_kg"],
+        "length_cm": data["length_cm"], "caught_at": date.fromisoformat(data["caught_at"]),
+    })
+    db.session.add(catch)
+    db.session.commit()
+    return catch
+
+
+def test_ribolovac_i_autor_mogu_da_zabeleze_ulov(client, auth, fisherman, author, location):
+    for user in (fisherman, author):
+        response = client.post("/catches", json=payload(location), headers=auth(user))
+        assert response.status_code == 201
+        assert response.get_json()["catch"]["location"]["id"] == location.id
+
+
+def test_lista_prikazuje_samo_ulove_prijavljenog_korisnika(client, auth, fisherman, make_user, location):
+    other = make_user(Role.RIBOLOVAC)
+    make_catch(fisherman, location)
+    make_catch(other, location, species="saran")
+
+    response = client.get("/catches", headers=auth(fisherman))
+    assert response.status_code == 200
+    assert len(response.get_json()["items"]) == 1
+    assert response.get_json()["items"][0]["species"]["name"] == "som"
+
+
+def test_lista_ulova_ima_paginaciju(client, auth, fisherman, location):
+    for species in ("som", "saran", "smudj"):
+        make_catch(fisherman, location, species=species)
+
+    response = client.get("/catches?page=2&per_page=2", headers=auth(fisherman))
+    body = response.get_json()
+    assert response.status_code == 200
+    assert len(body["items"]) == 1
+    assert (body["page"], body["per_page"], body["total"], body["pages"]) == (2, 2, 3, 2)
+
+
+def test_korisnik_ne_moze_da_cita_menja_ili_brise_tudji_ulov(client, auth, fisherman, make_user, location):
+    owner = make_user(Role.RIBOLOVAC)
+    catch = make_catch(owner, location)
+    headers = auth(fisherman)
+
+    assert client.get("/catches/{}".format(catch.id), headers=headers).status_code == 403
+    assert client.put("/catches/{}".format(catch.id), json=payload(location), headers=headers).status_code == 403
+    assert client.delete("/catches/{}".format(catch.id), headers=headers).status_code == 403
+    assert db.session.get(Catch, catch.id) is not None
+
+
+@pytest.mark.parametrize("field,value", [
+    ("species_id", 99999),
+    ("location_id", 99999),
+    ("weight_kg", 0),
+    ("length_cm", 0),
+])
+def test_neispravna_vrednost_ulova_vraca_422(client, auth, fisherman, location, field, value):
+    response = client.post("/catches", json=payload(location, **{field: value}), headers=auth(fisherman))
+    assert response.status_code == 422
+    assert field in response.get_json()["error"]["details"]
+
+
+def test_datum_ulova_tolerise_razliku_izmedju_utc_i_lokalnog_datuma(client, auth, fisherman, location, monkeypatch):
+    class FixedDate(date):
+        @classmethod
+        def today(cls):
+            return cls(2026, 12, 17)
+
+    monkeypatch.setattr(catch_routes, "date", FixedDate)
+    accepted = client.post("/catches", json=payload(location, caught_at="2026-12-18"), headers=auth(fisherman))
+    rejected = client.post("/catches", json=payload(location, caught_at="2026-12-19"), headers=auth(fisherman))
+    assert accepted.status_code == 201
+    assert rejected.status_code == 422
+
+
+def test_brisanje_ulova_brise_i_njegovu_sliku(client, auth, fisherman, location):
+    response = client.post("/catches", json=payload(location), headers=auth(fisherman))
+    catch_id = response.get_json()["catch"]["id"]
+    image_response = client.put(
+        "/catches/{}/image".format(catch_id),
+        data={"file": (io.BytesIO(PNG), "ulov.png")},
+        headers=auth(fisherman),
+    )
+    assert image_response.status_code == 200
+    assert Image.query.count() == 1
+
+    assert client.delete("/catches/{}".format(catch_id), headers=auth(fisherman)).status_code == 204
+    assert Catch.query.count() == 0
+    assert Image.query.count() == 0
+
+
+def test_lokacija_sa_ulovima_ne_moze_da_se_obrise(client, auth, author, fisherman, location):
+    catch = make_catch(fisherman, location)
+    image = Image(owner_id=fisherman.id, content_type="image/png", data=PNG, size=len(PNG))
+    db.session.add(image)
+    db.session.flush()
+    catch.image_id = image.id
+    db.session.commit()
+
+    response = client.delete("/locations/{}".format(location.id), headers=auth(author))
+    assert response.status_code == 409
+    assert response.get_json()["error"]["code"] == "location_has_catches"
+    assert db.session.get(Location, location.id) is not None
+    assert db.session.get(Catch, catch.id) is not None
+    assert db.session.get(Image, image.id) is not None
+
+
+def test_izvestaj_vraca_najcescu_vrstu_i_broj_ulova(fisherman, location):
+    make_catch(fisherman, location, species="som")
+    make_catch(fisherman, location, species="som")
+    make_catch(fisherman, location, species="saran")
+
+    assert most_caught_species() == {"species": "som", "count": 2}
+    assert catch_count() == 3
+
+
+def test_izvestaj_praznih_ulova_vraca_praznu_vrstu_i_nulu():
+    assert most_caught_species() == {}
+    assert catch_count() == 0
+
+
+def test_lista_ulova_ucitava_lokaciju_i_vrstu_bez_n_plus_jedan_upita(client, auth, fisherman, location):
+    for species in ("som", "saran", "smudj"):
+        make_catch(fisherman, location, species=species)
+
+    statements = []
+
+    def capture_sql(_conn, _cursor, statement, _parameters, _context, _executemany):
+        statements.append(statement.lower())
+
+    event.listen(db.engine, "before_cursor_execute", capture_sql)
+    try:
+        response = client.get("/catches", headers=auth(fisherman))
+    finally:
+        event.remove(db.engine, "before_cursor_execute", capture_sql)
+
+    assert response.status_code == 200
+    catch_queries = [sql for sql in statements if " from catches" in sql and "join fish_species" in sql]
+    assert len(catch_queries) == 1
+    assert "join locations" in catch_queries[0]

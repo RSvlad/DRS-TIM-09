@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import api from "../services/api";
 import FormField from "../components/FormField";
@@ -8,7 +8,7 @@ import { IMAGE_TYPES, MAX_IMAGE_MB, assetUrl } from "../services/config";
 import { todayIso } from "../services/validation";
 import * as check from "../services/validation";
 
-const EMPTY_FORM = { species_id: "", location_id: "", weight_kg: "", length_cm: "", caught_at: todayIso() };
+const emptyForm = () => ({ species_id: "", location_id: "", weight_kg: "", length_cm: "", caught_at: todayIso() });
 
 function catchDate(value) {
   if (!value) return "Polje je obavezno.";
@@ -62,9 +62,14 @@ export default function CatchLogPage() {
   const toast = useToast();
   const { species, error: speciesError, retry: retrySpecies } = useSpecies();
   const [items, setItems] = useState([]);
+  const [pagination, setPagination] = useState({ page: 1, pages: 1, total: 0 });
+  const [page, setPage] = useState(1);
   const [locations, setLocations] = useState([]);
   const [locationQuery, setLocationQuery] = useState("");
-  const [form, setForm] = useState(EMPTY_FORM);
+  const [form, setForm] = useState(emptyForm);
+  const defaultDate = useRef(null);
+  const dateChangedByUser = useRef(false);
+  const editingRef = useRef(false);
   const [editing, setEditing] = useState(null);
   const [image, setImage] = useState(null);
   const [errors, setErrors] = useState({});
@@ -72,18 +77,44 @@ export default function CatchLogPage() {
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
 
+  if (defaultDate.current === null) defaultDate.current = form.caught_at;
+
+  useEffect(() => {
+    const refreshDefaultDate = () => {
+      const today = todayIso();
+      const previous = defaultDate.current;
+      if (today === previous) return;
+      defaultDate.current = today;
+      if (!dateChangedByUser.current && !editingRef.current) {
+        setForm((current) => current.caught_at === previous ? { ...current, caught_at: today } : current);
+      }
+    };
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === "visible") refreshDefaultDate();
+    };
+    const timer = window.setInterval(refreshDefaultDate, 60_000);
+    window.addEventListener("focus", refreshDefaultDate);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refreshDefaultDate);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+    };
+  }, []);
+
   const load = useCallback(async () => {
     setPageError(null);
     setLoading(true);
     try {
-      const { data } = await api.get("/catches");
+      const { data } = await api.get("/catches", { params: { page, per_page: 20 } });
       setItems(data.items);
+      setPagination({ page: data.page, pages: data.pages, total: data.total });
     } catch (err) {
       if (err.status !== 401) setPageError(err.message);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [page]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -96,14 +127,18 @@ export default function CatchLogPage() {
   }, [locationQuery]);
 
   const resetForm = () => {
+    editingRef.current = false;
+    dateChangedByUser.current = false;
     setEditing(null);
-    setForm(EMPTY_FORM);
+    setForm(emptyForm());
     setLocationQuery("");
     setImage(null);
     setErrors({});
   };
 
   const beginEdit = (item) => {
+    editingRef.current = true;
+    dateChangedByUser.current = true;
     setEditing(item);
     setForm(formFromCatch(item));
     setLocationQuery(item.location.name);
@@ -111,6 +146,10 @@ export default function CatchLogPage() {
     setErrors({});
     document.getElementById("catch-form-title")?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
+
+  const locationOptions = editing?.location && !locations.some((entry) => entry.id === editing.location.id)
+    ? [editing.location, ...locations]
+    : locations;
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -139,15 +178,21 @@ export default function CatchLogPage() {
           await api.put(`/catches/${data.catch.id}/image`, body);
         } catch (err) {
           // Zapis ulova je uspesan; zadrzi ga u formi da se upload moze ponoviti bez duplikata.
+          editingRef.current = true;
+          dateChangedByUser.current = true;
           setEditing(data.catch);
-          await load();
-          setPageError(`Ulov je sacuvan, ali slika nije: ${err.message}`);
+          setItems((current) => editing
+            ? current.map((item) => item.id === data.catch.id ? data.catch : item)
+            : [data.catch, ...current].slice(0, 20));
+          if (!editing) setPage(1);
+          toast.error(`Ulov je sacuvan, ali slika nije: ${err.message}`);
           return;
         }
       }
       toast.success(editing ? "Ulov je izmenjen." : "Ulov je sacuvan.");
       resetForm();
-      await load();
+      if (page === 1) await load();
+      else setPage(1);
     } catch (err) {
       if (err.status !== 401) {
         if (err.details) setErrors(err.details);
@@ -163,8 +208,11 @@ export default function CatchLogPage() {
     try {
       await api.delete(`/catches/${item.id}`);
       setItems((current) => current.filter((entry) => entry.id !== item.id));
+      setPagination((current) => ({ ...current, total: Math.max(0, current.total - 1) }));
       if (editing?.id === item.id) resetForm();
       toast.success("Ulov je obrisan.");
+      if (items.length === 1 && page > 1) setPage(page - 1);
+      else await load();
     } catch (err) {
       if (err.status !== 401) setPageError(err.message);
     }
@@ -212,7 +260,7 @@ export default function CatchLogPage() {
                   setLocationQuery(locations.find((entry) => String(entry.id) === event.target.value)?.name || "");
                 }}>
                   <option value="">Izaberite lokaciju...</option>
-                  {locations.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
+                  {locationOptions.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
                 </select>
               )}
             </FormField>
@@ -235,7 +283,10 @@ export default function CatchLogPage() {
           </div>
           <div className="field-row">
             <FormField {...field("caught_at")} label="Datum ulova">
-              {(props) => <input {...props} type="date" max={todayIso()} value={form.caught_at} onChange={setField} />}
+              {(props) => <input {...props} type="date" max={todayIso()} value={form.caught_at} onChange={(event) => {
+                dateChangedByUser.current = true;
+                setField(event);
+              }} />}
             </FormField>
             <FormField {...field("image")} label="Slika (opciono)" hint={`JPEG, PNG, GIF ili WebP, najvise ${MAX_IMAGE_MB} MB.`}>
               {(props) => <input {...props} type="file" accept={IMAGE_TYPES.join(",")} onChange={(event) => {
@@ -256,6 +307,13 @@ export default function CatchLogPage() {
       {loading ? <p>Ucitavanje ulova...</p> : items.length ? (
         <div className="location-grid">{items.map((item) => <CatchCard key={item.id} item={item} onEdit={beginEdit} onDelete={removeCatch} />)}</div>
       ) : <p>Jos nemas zabelezenih ulova.</p>}
+      {pagination.pages > 1 && (
+        <nav className="pagination" aria-label="Stranice ulova">
+          <button type="button" className="button-secondary" disabled={page <= 1 || loading} onClick={() => setPage((current) => current - 1)}>Prethodna</button>
+          <span>Strana {pagination.page} od {pagination.pages} · ukupno {pagination.total}</span>
+          <button type="button" className="button-secondary" disabled={page >= pagination.pages || loading} onClick={() => setPage((current) => current + 1)}>Sledeca</button>
+        </nav>
+      )}
     </section>
   );
 }

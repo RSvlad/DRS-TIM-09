@@ -1,12 +1,15 @@
 """Dnevnik ulova: korisnik upravlja samo svojim zapisima."""
+from datetime import date, timedelta
+
 from flask import jsonify, request
+from sqlalchemy.orm import joinedload
 
 from ...errors import ForbiddenError, NotFoundError, ValidationError
 from ...extensions import db
 from ...models.catch import Catch
 from ...models.location import FishSpecies, Location
 from ...models.user import Role
-from ...validation import Date, Float, Integer, validate_request
+from ...validation import DEFAULT_PER_PAGE, PAGINATION, Date, Float, Integer, validate_args, validate_request
 from ..auth.decorators import current_user, login_required, role_required
 from ..uploads import service as uploads
 from . import bp
@@ -21,12 +24,22 @@ class PositiveFloat(Float):
         return number
 
 
+class CatchDate(Date):
+    """Prihvata sutra po UTC-u, jer je to jos uvek danas u Srbiji/Hrvatskoj."""
+
+    def clean(self, value):
+        parsed = super().clean(value)
+        if parsed > date.today() + timedelta(days=1):
+            raise ValueError("Datum ulova ne moze biti vise od jednog dana unapred.")
+        return parsed
+
+
 CATCH_SCHEMA = {
     "species_id": Integer(min_value=1),
     "location_id": Integer(min_value=1),
     "weight_kg": PositiveFloat(),
     "length_cm": PositiveFloat(),
-    "caught_at": Date(not_future=True),
+    "caught_at": CatchDate(),
 }
 
 
@@ -56,10 +69,22 @@ def _apply(catch: Catch, data: dict) -> None:
 @bp.get("")
 @login_required
 def list_my_catches():
-    """Lista ulova prijavljenog korisnika, najnoviji prvo."""
-    catches = (Catch.query.filter_by(user_id=current_user().id)
-               .order_by(Catch.caught_at.desc(), Catch.id.desc()).all())
-    return jsonify({"items": [serialize_catch(catch) for catch in catches]})
+    """Lista ulova prijavljenog korisnika, najnoviji prvo, sa paginacijom."""
+    args = validate_args(PAGINATION)
+    page, per_page = args.get("page", 1), args.get("per_page", DEFAULT_PER_PAGE)
+    result = (
+        Catch.query.filter_by(user_id=current_user().id)
+        .options(joinedload(Catch.species), joinedload(Catch.location))
+        .order_by(Catch.caught_at.desc(), Catch.id.desc())
+        .paginate(page=page, per_page=per_page, error_out=False)
+    )
+    return jsonify({
+        "items": [serialize_catch(catch) for catch in result.items],
+        "page": page,
+        "per_page": per_page,
+        "total": result.total,
+        "pages": result.pages,
+    })
 
 
 @bp.post("")

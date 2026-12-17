@@ -82,9 +82,9 @@ Slanje iz novih modula (npr. obavestenja o ulovu, #30): `realtime.emit_to_user(u
 
 Dnevnik ulova (#27, `app/modules/catches`): ribolovac i autor mogu da dodaju ulov bilo kojoj postojecoj lokaciji
 (`POST /catches` sa `species_id`, `location_id`, `weight_kg`, `length_cm`, `caught_at` u formatu `GGGG-MM-DD`),
-vide listu svojih ulova (`GET /catches`), menjaju (`PUT /catches/<id>`) i brisu (`DELETE /catches/<id>`) samo
+vide paginiranu listu svojih ulova (`GET /catches?page=1&per_page=20`), menjaju (`PUT /catches/<id>`) i brisu (`DELETE /catches/<id>`) samo
 svoje zapise. Vrsta i lokacija moraju postojati; tezina i duzina su pozitivne vrednosti, a datum ne moze biti u
-buducnosti. Opcionu sliku dodati/ukloniti preko `PUT`/`DELETE /catches/<id>/image` (multipart polje `file`).
+buducnosti po lokalnom vremenu (backend tolerise jedan dan razlike zbog UTC offseta). Opcionu sliku dodati/ukloniti preko `PUT`/`DELETE /catches/<id>/image` (multipart polje `file`).
 Klijent: `/ulovi`. Administratorski PDF izvestaj prikazuje najcescu vrstu i ukupan broj ulova.
 
 Imejl: `send_email_async(to, subject, body)` iz `app/mail` stavlja poruku u red u Redis-u, a salje je zaseban
