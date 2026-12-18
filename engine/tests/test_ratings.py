@@ -80,8 +80,9 @@ def test_prosek_i_broj_ocena_vise_korisnika(client, auth, location, make_user):
     for user, value in zip(korisnici, (5, 5, 4)):
         put(client, auth, location, user, {"value": value})
     resp = client.get("/locations/{}/rating".format(location.id), headers=auth(korisnici[2]))
-    # 14 / 3 = 4.666..., zaokruzeno na 2 decimale; my_rating je samo ocena prijavljenog korisnika
-    assert resp.get_json() == {"average_rating": 4.67, "rating_count": 3, "my_rating": 4}
+    # 14 / 3 = 4.666..., zaokruzeno jednom, na 1 decimalu (klijent ga vec ne zaokruzuje ponovo);
+    # my_rating je samo ocena prijavljenog korisnika
+    assert resp.get_json() == {"average_rating": 4.7, "rating_count": 3, "my_rating": 4}
 
 
 @pytest.mark.parametrize("body", [
@@ -115,6 +116,35 @@ def test_istovremena_ocena_istog_korisnika_samo_menja_vrednost(client, auth, loc
     assert resp.status_code == 200
     assert resp.get_json()["my_rating"] == 5
     assert LocationRating.query.count() == 1
+
+
+def test_ocena_se_upisuje_i_kad_ponovno_citanje_ne_vidi_red(client, auth, location, fisher, monkeypatch):
+    """MySQL (REPEATABLE READ): snimak transakcije ne vidi ocenu koju je drugi zahtev upravo upisao.
+
+    Zato se posle neuspelog insert-a vrednost menja UPDATE-om, a ne ponovnim citanjem.
+    """
+    rate(location, fisher, 2)
+    monkeypatch.setattr(rating_routes, "_find_rating", lambda location_id, user_id: None)  # nikad ne vidi red
+    resp = put(client, auth, location, fisher, {"value": 5})
+    assert resp.status_code == 200
+    monkeypatch.undo()
+    assert LocationRating.query.one().value == 5
+
+
+def test_lokacija_obrisana_tokom_ocenjivanja_je_404(client, auth, location, fisher, monkeypatch):
+    """Autor obrise lokaciju izmedju provere i upisa ocene: insert pada na spoljnom kljucu, a ne sme da bude 200."""
+    stvarna = rating_routes._get_rateable_location
+
+    def pa_obrisi(location_id):
+        found = stvarna(location_id)
+        db.session.execute(Location.__table__.delete().where(Location.id == location_id))
+        db.session.commit()
+        return found
+
+    monkeypatch.setattr(rating_routes, "_get_rateable_location", pa_obrisi)
+    resp = put(client, auth, location, fisher, {"value": 4})
+    assert resp.status_code == 404
+    assert LocationRating.query.count() == 0
 
 
 # --- Ovlascenja i nepostojeca lokacija ---
@@ -163,6 +193,28 @@ def test_brisanje_dodirne_samo_moju_ocenu(client, auth, location, fisher, make_u
     resp = client.delete("/locations/{}/rating".format(location.id), headers=auth(fisher))
     assert resp.status_code == 404  # fisher nema ocenu; tudja ostaje
     assert LocationRating.query.one().user_id == drugi.id
+
+
+def test_dvostruko_brisanje_je_404(client, auth, location, fisher):
+    rate(location, fisher, 3)
+    url = "/locations/{}/rating".format(location.id)
+    assert client.delete(url, headers=auth(fisher)).status_code == 204
+    assert client.delete(url, headers=auth(fisher)).status_code == 404
+
+
+def test_istovremeno_brisanje_iste_ocene_nije_500(client, auth, location, fisher, monkeypatch):
+    """Drugi zahtev je obrisao ocenu izmedju ucitavanja lokacije i brisanja: 404, ne greska servera."""
+    rate(location, fisher, 3)
+    stvarna = rating_routes._get_location
+
+    def pa_obrisi_ocenu(location_id):
+        found = stvarna(location_id)
+        db.session.execute(LocationRating.__table__.delete())
+        db.session.commit()
+        return found
+
+    monkeypatch.setattr(rating_routes, "_get_location", pa_obrisi_ocenu)
+    assert client.delete("/locations/{}/rating".format(location.id), headers=auth(fisher)).status_code == 404
 
 
 def test_posle_brisanja_moze_ponovo_da_se_oceni(client, auth, location, fisher):
@@ -272,6 +324,29 @@ def test_izmene_ocena_i_lokacija_zovu_invalidaciju_kesa(client, auth, author, fi
     put(client, auth, location, author, {"value": 3})  # odbijeno (403), nista se nije promenilo
     put(client, auth, location, fisher, {"value": 9})  # nevalidno (422)
     assert pozivi == []
+
+
+def test_promena_slike_zove_invalidaciju_kesa(client, auth, author, monkeypatch):
+    pozivi = []
+    monkeypatch.setattr(routes, "invalidate_location_caches", lambda: pozivi.append(1))
+    monkeypatch.setattr(routes.uploads, "set_image", lambda *args, **kwargs: None)  # snimanje slike nije tema testa
+    location = make_location(author)
+    resp = client.put("/locations/{}/image".format(location.id), headers=auth(author))
+    assert resp.status_code == 200
+    assert pozivi == [1]
+
+
+def test_brisanje_naloga_iz_admin_dela_zove_invalidaciju_kesa(client, auth, make_user, monkeypatch):
+    from app.modules.admin import routes as admin_routes
+
+    pozivi = []
+    monkeypatch.setattr(admin_routes, "invalidate_location_caches", lambda: pozivi.append(1))
+    autor = make_user(Role.AUTOR)
+    make_location(autor)
+    resp = client.delete("/admin/users/{}".format(autor.id), headers=auth(make_user(Role.ADMINISTRATOR)))
+    assert resp.status_code == 204
+    assert Location.query.count() == 0  # lokacije nestaju kaskadno, pa kes liste mora da se osvezi
+    assert pozivi == [1]
 
 
 def test_dodavanje_izmena_i_brisanje_lokacije_zovu_invalidaciju_kesa(client, auth, author, monkeypatch):

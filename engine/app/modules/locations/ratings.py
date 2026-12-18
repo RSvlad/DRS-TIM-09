@@ -10,7 +10,7 @@ from ...models.rating import LocationRating
 
 
 class RatingSummary(TypedDict):
-    average_rating: Optional[float]  # prosek zaokruzen na 2 decimale, None dok nema ocena
+    average_rating: Optional[float]  # prosek zaokruzen na 1 decimalu (klijent ga samo formatira), None dok nema ocena
     rating_count: int
 
 
@@ -29,5 +29,5 @@ def rating_summaries(location_ids: Iterable[int]) -> Dict[int, RatingSummary]:
         .group_by(LocationRating.location_id)
     )
     for location_id, average, count in rows:
-        summaries[location_id] = {"average_rating": round(float(average), 2), "rating_count": count}
+        summaries[location_id] = {"average_rating": round(float(average), 1), "rating_count": count}
     return summaries
