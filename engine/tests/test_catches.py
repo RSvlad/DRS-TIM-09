@@ -187,6 +187,10 @@ def test_lista_ulova_ucitava_lokaciju_i_vrstu_bez_n_plus_jedan_upita(client, aut
         event.remove(db.engine, "before_cursor_execute", capture_sql)
 
     assert response.status_code == 200
-    catch_queries = [sql for sql in statements if " from catches" in sql and "join fish_species" in sql]
-    assert len(catch_queries) == 1
-    assert "join locations" in catch_queries[0]
+    assert len(response.get_json()["items"]) == 3
+    # SQLAlchemy prelama SQL pre FROM i JOIN; broj upita ne treba da zavisi od razmaka.
+    relationship_queries = [sql for sql in statements if "fish_species" in sql or "locations" in sql]
+    assert len(relationship_queries) == 1, "\n".join(statements)
+    query = relationship_queries[0]
+    assert "catches" in query and "fish_species" in query and "locations" in query, query
+    assert "join" in query, query
