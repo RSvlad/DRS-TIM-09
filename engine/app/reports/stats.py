@@ -15,7 +15,8 @@ from sqlalchemy import func
 
 from ..extensions import db
 from ..models.catch import Catch
-from ..models.location import FishSpecies
+from ..models.location import FishSpecies, Location
+from ..models.rating import LocationRating
 from ..models.user import Role, User
 
 TOP_AUTHORS_LIMIT = 5
@@ -34,25 +35,44 @@ def user_counts() -> Dict[str, int]:
     }
 
 
-def location_count() -> Optional[int]:
-    """Ukupan broj lokacija na platformi.
-
-    TODO(#19): `return db.session.query(func.count(Location.id)).scalar()`
-    """
-    return None
+def location_count() -> int:
+    """Ukupan broj lokacija na platformi."""
+    return db.session.query(func.count(Location.id)).scalar()
 
 
-def top_authors(limit: int = TOP_AUTHORS_LIMIT) -> Optional[List[dict]]:
+def top_authors(limit: int = TOP_AUTHORS_LIMIT) -> List[dict]:
     """Najbolji autori po prosecnoj oceni svojih lokacija, najbolji prvi.
 
     Svaki element: `{"id", "first_name", "last_name", "email", "average_rating" (float, 1-5),
     "rating_count", "location_count"}`. Ulaze samo autori koji imaju bar jednu ocenjenu lokaciju; pri istoj
-    prosecnoj oceni prednost ima autor sa vise ocena. Prazna lista znaci da jos nema ocena.
-
-    TODO(#19, #21): AVG(ocena) nad svim ocenama lokacija autora, GROUP BY autor, ORDER BY prosek DESC,
-    broj ocena DESC, LIMIT `limit`. Ako #24 uvede kes top liste autora, ovde moze da se koristi isti upit.
+    prosecnoj oceni prednost ima autor sa vise ocena, pa autor sa manjim id-jem. Prosek je prosek svih ocena svih
+    lokacija autora (ne prosek proseka lokacija), a `location_count` je broj svih njegovih lokacija, i neocenjenih.
+    Prazna lista znaci da jos nema ocena. Ako #24 uvede kes top liste autora, ovde moze da se koristi isti upit.
     """
-    return None
+    average = func.avg(LocationRating.value)
+    rating_count = func.count(LocationRating.id)
+    # Broj svih lokacija po autoru, posebnim upitom: spajanje sa ocenama bi brojalo samo ocenjene lokacije.
+    locations_per_author = (
+        db.session.query(Location.author_id.label("author_id"), func.count(Location.id).label("location_count"))
+        .group_by(Location.author_id)
+        .subquery()
+    )
+    rows = (
+        db.session.query(User, average, rating_count, locations_per_author.c.location_count)
+        .join(Location, Location.author_id == User.id)
+        .join(LocationRating, LocationRating.location_id == Location.id)
+        .join(locations_per_author, locations_per_author.c.author_id == User.id)
+        .group_by(User.id, locations_per_author.c.location_count)
+        .order_by(average.desc(), rating_count.desc(), User.id)
+        .limit(limit)
+    )
+    return [
+        {
+            "id": user.id, "first_name": user.first_name, "last_name": user.last_name, "email": user.email,
+            "average_rating": round(float(avg), 2), "rating_count": count, "location_count": locations,
+        }
+        for user, avg, count, locations in rows
+    ]
 
 
 def most_caught_species() -> dict:

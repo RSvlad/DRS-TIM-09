@@ -318,6 +318,19 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
 .catch-image-controls { display: flex; align-items: center; gap: 0.75rem; }
 .catch-image-preview { max-width: 180px; max-height: 120px; object-fit: cover; border-radius: 6px; }
 .placeholder-card { border-style: dashed; }
+
+/* Ocene lokacija (#21) */
+:root { --star: #b7791f; }
+:root[data-theme="dark"] { --star: #f2c14e; }
+.rating-summary { white-space: nowrap; }
+.rating-none { color: var(--muted); font-size: 0.9rem; }
+.rating-star-icon { color: var(--star); }
+.location-card-rating { margin: 0 0 0.35rem; }
+.rating-stars { display: flex; gap: 0.1rem; margin-bottom: 0.25rem; }
+.rating-star { padding: 0 0.15rem; border-color: transparent; background: transparent; color: var(--muted); font-size: 1.9rem; line-height: 1.2; }
+.rating-star:hover:not(:disabled) { background: transparent; color: var(--star); }
+.rating-star-on { color: var(--star); }
+.rating-star:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 @media (max-width: 480px) {
   .location-facts { grid-template-columns: 1fr; }
 }

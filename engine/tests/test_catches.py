@@ -60,6 +60,44 @@ def make_catch(user, location, species="som", **changes):
     return catch
 
 
+def test_admin_ne_brise_autora_sa_tudjim_ulovima(client, auth, make_user, author, fisherman, location):
+    admin = make_user(Role.ADMINISTRATOR)
+    own_catch = make_catch(author, location)
+    other_catch = make_catch(fisherman, location)
+    author_id, location_id, own_id, other_id = author.id, location.id, own_catch.id, other_catch.id
+
+    response = client.delete("/admin/users/{}".format(author_id), headers=auth(admin))
+
+    assert response.status_code == 409
+    assert response.get_json()["error"]["code"] == "user_locations_have_catches"
+    assert response.get_json()["error"]["details"]["catches"] == 1
+    from app.models import User
+    assert db.session.get(User, author_id) is not None
+    assert db.session.get(Location, location_id) is not None
+    assert db.session.get(Catch, own_id) is not None
+    assert db.session.get(Catch, other_id) is not None
+
+
+def test_admin_brise_autora_sa_samo_sopstvenim_ulovima(
+    client, auth, make_user, author, location, monkeypatch,
+):
+    from app.models import User
+    from app.modules.admin import routes as admin_routes
+
+    monkeypatch.setattr(admin_routes.realtime, "disconnect_user", lambda _user_id: None)
+    monkeypatch.setattr(admin_routes.login_attempts, "reset", lambda _email: None)
+    admin = make_user(Role.ADMINISTRATOR)
+    catch = make_catch(author, location)
+    author_id, location_id, catch_id = author.id, location.id, catch.id
+
+    response = client.delete("/admin/users/{}".format(author_id), headers=auth(admin))
+
+    assert response.status_code == 204
+    assert db.session.get(User, author_id) is None
+    assert db.session.get(Location, location_id) is None
+    assert db.session.get(Catch, catch_id) is None
+
+
 def test_ribolovac_i_autor_mogu_da_zabeleze_ulov(client, auth, fisherman, author, location):
     for user in (fisherman, author):
         response = client.post("/catches", json=payload(location), headers=auth(user))

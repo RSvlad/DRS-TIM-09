@@ -5,6 +5,7 @@ Ovaj test radi na posebnoj praznoj bazi (fixture `migration_app`) i zamenjuje ru
 """
 import os
 
+import pytest
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
 from flask_migrate import downgrade, upgrade
@@ -38,3 +39,15 @@ def test_downgrade_do_pocetka_brise_sve_tabele(migration_app):
 
     preostalo = set(inspect(db.engine).get_table_names()) - {"alembic_version"}
     assert preostalo == set()
+
+
+@pytest.mark.parametrize("existing_revision", ["c8e5a1d3f740", "f4a90c31de27"])
+def test_spajanje_migracija_sa_bilo_koje_grane(migration_app, existing_revision):
+    directory = _migrations_dir(migration_app)
+    upgrade(directory=directory, revision=existing_revision)
+    upgrade(directory=directory, revision="head")
+
+    with db.engine.connect() as conn:
+        differences = compare_metadata(MigrationContext.configure(conn), db.metadata)
+
+    assert differences == []
