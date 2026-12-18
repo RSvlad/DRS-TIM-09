@@ -202,4 +202,5 @@ def set_location_image(location_id: int):
     location = _get_own_location(location_id)
     uploads.set_image(location, request.files.get(uploads.FILE_FIELD), current_user())
     db.session.commit()
+    invalidate_location_caches()
     return jsonify({"location": serialize_location(location)})

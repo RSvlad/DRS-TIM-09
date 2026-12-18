@@ -182,7 +182,7 @@ def render_report(data: dict) -> bytes:
     if any(data.get(key) is None for key in ("locations_total", "top_authors", "most_caught_species",
                                              "catches_total")):
         story.append(Spacer(1, 10 * mm))
-        story.append(p("Stavke oznacene sa \"{}\" prikazuju se kada lokacije, ocene i dnevnik ulova postanu "
+        story.append(p("Stavke oznacene sa \"{}\" prikazuju se kada dnevnik ulova (#27) postane "
                        "deo platforme.".format(NOT_AVAILABLE), "note"))
 
     buffer = io.BytesIO()
