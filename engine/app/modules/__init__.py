@@ -11,6 +11,7 @@ def register_blueprints(app: Flask) -> None:
     from .auth import bp as auth_bp
     from .health import bp as health_bp
     from .locations import bp as locations_bp
+    from .location_follows import bp as location_follows_bp
     from .role_requests import bp as role_requests_bp
     from .uploads import bp as uploads_bp
     from .users import bp as users_bp
@@ -19,6 +20,7 @@ def register_blueprints(app: Flask) -> None:
     app.register_blueprint(auth_bp)
     app.register_blueprint(health_bp)
     app.register_blueprint(locations_bp)
+    app.register_blueprint(location_follows_bp)
     app.register_blueprint(role_requests_bp)
     app.register_blueprint(uploads_bp)
     app.register_blueprint(users_bp)
