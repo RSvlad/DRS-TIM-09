@@ -60,15 +60,21 @@ def set_rating(location_id: int):
     value = validate_request(RATING_SCHEMA)["value"]
 
     rating = _find_rating(location_id, user_id)
-    if rating is None:
+    if rating is not None:
+        rating.value = value
+    else:
         try:
             with db.session.begin_nested():  # savepoint: neuspeh ne ponistava ostatak transakcije
                 db.session.add(LocationRating(location_id=location_id, user_id=user_id, value=value))
         except IntegrityError:
-            # Isti korisnik je istovremeno (npr. dupli klik) vec upisao ocenu; ova samo menja vrednost.
-            rating = _find_rating(location_id, user_id)
-    if rating is not None:
-        rating.value = value
+            # Insert je pao zato sto je (1) isti korisnik istovremeno (dupli klik) vec upisao ocenu ili (2) autor je
+            # u medjuvremenu obrisao lokaciju. Ponovno citanje ne sme da odluci: na MySQL-u (REPEATABLE READ) snimak
+            # transakcije ne vidi red koji je drugi zahtev upravo upisao. UPDATE uvek radi nad poslednjim upisanim
+            # redom; ako nije promenio nista, ocene nema jer lokacije vise nema.
+            changed = LocationRating.query.filter_by(location_id=location_id, user_id=user_id).update(
+                {"value": value}, synchronize_session=False)
+            if not changed:
+                raise NotFoundError("Lokacija ne postoji.")
     db.session.commit()
     invalidate_location_caches()
     return jsonify(_rating_body(location_id, user_id))
@@ -78,10 +84,11 @@ def set_rating(location_id: int):
 @login_required
 def delete_rating(location_id: int):
     _get_location(location_id)
-    rating = _find_rating(location_id, current_user().id)
-    if rating is None:
+    # Brisanje naredbom (a ne `session.delete`): dva istovremena DELETE-a iste ocene daju 204 i 404, a ne 500.
+    deleted = LocationRating.query.filter_by(location_id=location_id, user_id=current_user().id).delete(
+        synchronize_session=False)
+    if not deleted:
         raise NotFoundError("Niste ocenili ovu lokaciju.")
-    db.session.delete(rating)
     db.session.commit()
     invalidate_location_caches()
     return "", 204
