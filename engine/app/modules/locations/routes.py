@@ -7,6 +7,8 @@
     PUT    /locations/<id>          izmena (salju se sva polja), samo autor lokacije
     DELETE /locations/<id>          brisanje sa slikom, samo autor lokacije     -> 204
     PUT    /locations/<id>/image    slika lokacije, multipart polje "file", samo autor lokacije
+
+Ocene lokacija (#21) su u `rating_routes.py`: /locations/<id>/rating.
 """
 from __future__ import annotations
 
@@ -24,6 +26,8 @@ from ...validation import (
 from ..auth.decorators import current_user, login_required, role_required
 from ..uploads import service as uploads
 from . import bp
+from .cache import invalidate_location_caches
+from .ratings import rating_summaries
 from .serializers import serialize_location, serialize_location_summary, serialize_species
 
 # Ista sema za kreiranje i izmenu.
@@ -140,8 +144,10 @@ def list_locations():
     result = query.order_by(Location.created_at.desc(), Location.id.desc()).paginate(
         page=page, per_page=per_page, error_out=False
     )
+    # Prosek i broj ocena za celu stranicu jednim upitom, ne po lokaciji.
+    summaries = rating_summaries(location.id for location in result.items)
     return jsonify({
-        "items": [serialize_location_summary(location) for location in result.items],
+        "items": [serialize_location_summary(location, summaries[location.id]) for location in result.items],
         "page": page,
         "per_page": per_page,
         "total": result.total,
@@ -157,6 +163,7 @@ def create_location():
     _apply(location, data)
     db.session.add(location)
     db.session.commit()
+    invalidate_location_caches()
     return jsonify({"location": serialize_location(location)}), 201
 
 
@@ -172,6 +179,7 @@ def update_location(location_id: int):
     data = validate_request(LOCATION_SCHEMA)
     _apply(location, data)
     db.session.commit()
+    invalidate_location_caches()
     return jsonify({"location": serialize_location(location)})
 
 
@@ -184,6 +192,7 @@ def delete_location(location_id: int):
     db.session.flush()
     uploads.delete_image(image_id)  # slika se brise posle lokacije, da ne pukne spoljni kljuc
     db.session.commit()
+    invalidate_location_caches()
     return "", 204
 
 
@@ -193,4 +202,5 @@ def set_location_image(location_id: int):
     location = _get_own_location(location_id)
     uploads.set_image(location, request.files.get(uploads.FILE_FIELD), current_user())
     db.session.commit()
+    invalidate_location_caches()
     return jsonify({"location": serialize_location(location)})

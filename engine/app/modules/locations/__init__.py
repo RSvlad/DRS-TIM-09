@@ -3,3 +3,4 @@ from flask import Blueprint
 bp = Blueprint("locations", __name__, url_prefix="/locations")
 
 from . import routes  # noqa: E402,F401
+from . import rating_routes  # noqa: E402,F401

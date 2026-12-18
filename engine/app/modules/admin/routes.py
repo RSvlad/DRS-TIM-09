@@ -19,6 +19,7 @@ from ...models.user import Role, User
 from ...validation import DEFAULT_PER_PAGE, PAGINATION, Choice, String, validate_args
 from ..auth import login_attempts
 from ..auth.decorators import current_user, role_required
+from ..locations.cache import invalidate_location_caches
 from . import bp
 from .serializers import admin_user
 
@@ -102,6 +103,7 @@ def delete_user(user_id: int):
     db.session.commit()
     if not deleted:
         raise NotFoundError(USER_NOT_FOUND, code="user_not_found")
+    invalidate_location_caches()  # nalog nosi lokacije i ocene (ON DELETE CASCADE), pa kes liste vise ne vazi
 
     realtime.disconnect_user(user_id)  # obrisan nalog ne prima vise WebSocket dogadjaje
 

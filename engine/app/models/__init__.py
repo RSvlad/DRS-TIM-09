@@ -13,7 +13,11 @@ i u migraciji (`sa.ForeignKeyConstraint(..., ondelete=...)`); proveriti da ga `f
 """
 from .image import Image
 from .location import FishSpecies, Location, location_fish
+from .rating import LocationRating
 from .role_request import RoleRequest, RoleRequestStatus
 from .user import Role, User
 
-__all__ = ["FishSpecies", "Image", "Location", "Role", "RoleRequest", "RoleRequestStatus", "User", "location_fish"]
+__all__ = [
+    "FishSpecies", "Image", "Location", "LocationRating", "Role", "RoleRequest", "RoleRequestStatus", "User",
+    "location_fish",
+]
