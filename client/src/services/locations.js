@@ -29,7 +29,7 @@ export function formatHours(hours) {
 
 export const RATING_VALUES = [1, 2, 3, 4, 5];
 
-/** Prosecna ocena sa jednom decimalom i zarezom: 4.67 -> "4,7". */
+/** Prosek sa zarezom: 4.7 -> "4,7". API ga vec zaokruzuje na 1 decimalu, pa se ovde samo formatira (bez drugog zaokruzivanja). */
 export function formatRating(average) {
   return average.toFixed(1).replace(".", ",");
 }

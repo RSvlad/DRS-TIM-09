@@ -1,8 +1,9 @@
 import { formatRating, ratingCountLabel } from "../../services/locations";
 
-/** Prosek i broj ocena lokacije (iz GET /locations i GET /locations/:id). Bez ocena: "Jos nema ocena". */
+/** Prosek i broj ocena lokacije (iz GET /locations i GET /locations/:id). 0 ocena: "Jos nema ocena"; nepoznato: nista. */
 export default function RatingSummary({ average, count }) {
-  if (!count) return <span className="rating-summary rating-none">Jos nema ocena</span>;
+  if (count == null) return null;
+  if (count === 0) return <span className="rating-summary rating-none">Jos nema ocena</span>;
   return (
     <span
       className="rating-summary"

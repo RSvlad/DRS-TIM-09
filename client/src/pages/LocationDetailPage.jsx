@@ -86,8 +86,11 @@ export default function LocationDetailPage() {
 
   const isOwner = Boolean(user) && user.id === location.author.id;
   // Posle davanja ili brisanja ocene zaglavlje dobija novi prosek bez ponovnog ucitavanja lokacije.
-  const handleRatingChange = ({ average_rating: average, rating_count: count }) =>
-    setLocation((current) => ({ ...current, average_rating: average, rating_count: count }));
+  // Odgovor za drugu lokaciju (korisnik je otisao dok se ocena cuvala) ili za vec ucitanu novu ne sme da je dira.
+  const handleRatingChange = (ratedId, { average_rating: average, rating_count: count }) =>
+    setLocation((current) =>
+      current && current.id === ratedId ? { ...current, average_rating: average, rating_count: count } : current
+    );
   const { latitude, longitude } = location;
 
   return (
