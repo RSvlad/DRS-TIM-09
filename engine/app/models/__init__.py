@@ -14,11 +14,12 @@ i u migraciji (`sa.ForeignKeyConstraint(..., ondelete=...)`); proveriti da ga `f
 from .catch import Catch
 from .image import Image
 from .location import FishSpecies, Location, location_fish
+from .location_follow import LocationFollow
 from .rating import LocationRating
 from .role_request import RoleRequest, RoleRequestStatus
 from .user import Role, User
 
 __all__ = [
-    "Catch", "FishSpecies", "Image", "Location", "LocationRating", "Role", "RoleRequest", "RoleRequestStatus", "User",
+    "Catch", "FishSpecies", "Image", "Location", "LocationFollow", "LocationRating", "Role", "RoleRequest", "RoleRequestStatus", "User",
     "location_fish",
 ]

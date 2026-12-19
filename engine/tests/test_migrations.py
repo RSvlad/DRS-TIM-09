@@ -41,7 +41,7 @@ def test_downgrade_do_pocetka_brise_sve_tabele(migration_app):
     assert preostalo == set()
 
 
-@pytest.mark.parametrize("existing_revision", ["c8e5a1d3f740", "f4a90c31de27"])
+@pytest.mark.parametrize("existing_revision", ["c8e5a1d3f740", "f4a90c31de27", "9b52e7a14c60", "8d41b7c26e90"])
 def test_spajanje_migracija_sa_bilo_koje_grane(migration_app, existing_revision):
     directory = _migrations_dir(migration_app)
     upgrade(directory=directory, revision=existing_revision)
