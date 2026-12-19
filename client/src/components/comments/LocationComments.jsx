@@ -15,7 +15,7 @@ function CommentItem({ comment }) {
     <li className="comment">
       <h3 className="comment-title">{comment.title}</h3>
       <p className="profile-meta">
-        {comment.user.first_name} {comment.user.last_name} Â· {formatDateTime(comment.created_at)}
+        {comment.user.first_name} {comment.user.last_name} · {formatDateTime(comment.created_at)}
       </p>
       <p className="location-text">{comment.text}</p>
       {comment.image_url && (
