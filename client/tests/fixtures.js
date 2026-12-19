@@ -19,6 +19,7 @@ export const location = {
   image_url: null,
   average_rating: null,
   rating_count: 0,
+  favorites_count: 0,
   author: { id: 3, first_name: "Ana", last_name: "Anic" },
   created_at: "2026-12-01T10:00:00",
 };

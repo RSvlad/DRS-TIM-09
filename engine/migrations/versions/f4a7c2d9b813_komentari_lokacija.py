@@ -1,7 +1,7 @@
 """Komentari na lokacije: tabela location_comments
 
 Revision ID: f4a7c2d9b813
-Revises: c8e5a1d3f740
+Revises: b6d3a9f2c571
 Create Date: 2026-12-19 18:00:00.000000
 
 Bez nicega vezanog za PostgreSQL, da radi i na MySQL-u.
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision = 'f4a7c2d9b813'
-down_revision = 'c8e5a1d3f740'
+down_revision = 'b6d3a9f2c571'
 branch_labels = None
 depends_on = None
 
