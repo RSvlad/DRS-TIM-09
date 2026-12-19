@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import api from "../../services/api";
+import CommentForm from "./CommentForm";
 import { assetUrl } from "../../services/config";
 
 const PER_PAGE = 10;
@@ -14,7 +15,7 @@ function CommentItem({ comment }) {
     <li className="comment">
       <h3 className="comment-title">{comment.title}</h3>
       <p className="profile-meta">
-        {comment.user.first_name} {comment.user.last_name} · {formatDateTime(comment.created_at)}
+        {comment.user.first_name} {comment.user.last_name} Â· {formatDateTime(comment.created_at)}
       </p>
       <p className="location-text">{comment.text}</p>
       {comment.image_url && (
@@ -69,10 +70,17 @@ export default function LocationComments({ locationId }) {
     loadPage(1);
   }, [loadPage]);
 
+  // Novi komentar ide na vrh liste. Odgovor za lokaciju koju je korisnik u medjuvremenu napustio se ne dodaje.
+  const handleCreated = (comment) => {
+    if (comment.location_id !== locationId) return;
+    setItems((old) => (old.some((c) => c.id === comment.id) ? old : [comment, ...old]));
+    setTotal((n) => n + 1);
+  };
+
   return (
     <section className="card" aria-labelledby="comments-title">
       <h2 id="comments-title">Komentari{total > 0 ? ` (${total})` : ""}</h2>
-
+      <CommentForm key={locationId} locationId={locationId} onCreated={handleCreated} />
       {items.length > 0 && (
         <ul className="comment-list">
           {items.map((comment) => <CommentItem key={comment.id} comment={comment} />)}
