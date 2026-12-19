@@ -5,15 +5,22 @@
     POST /locations/<id>/comments   novi komentar, telo `{"title", "text"}`, samo prijavljen                -> 201
 
 Odgovor liste: `{items, page, per_page, total, pages}`, kao u listi lokacija.
+Novi komentar salje imejl autoru lokacije (ko, koja lokacija, tekst) preko reda za imejlove; autor koji komentarise
+sopstvenu lokaciju ne dobija imejl.
 """
 from __future__ import annotations
 
-from flask import jsonify
+from typing import Optional, Tuple
+
+from flask import current_app, jsonify
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import joinedload
 
 from ...extensions import db
+from ...mail import send_email_async
 from ...models.comment import TEXT_MAX, TITLE_MAX, LocationComment
+from ...models.location import Location
+from ...models.user import User
 from ...validation import DEFAULT_PER_PAGE, PAGINATION, String, validate_args, validate_request
 from ..auth.decorators import current_user, login_required
 from . import bp
@@ -45,13 +52,39 @@ def list_comments(location_id: int):
     })
 
 
+def _author_notice(location: Location, commenter: User, data: dict) -> Optional[Tuple[str, str, str]]:
+    """Imejl autoru lokacije o novom komentaru: (adresa, naslov, telo), ili None kada autor sam komentarise (#23).
+
+    Sadrzaj se sastavlja PRE commit-a, dok su podaci lokacije jos ucitani (posle commit-a bi ih
+    trebalo ponovo citati, a lokacija je u medjuvremenu mogla da bude obrisana).
+    """
+    if location.author_id == commenter.id:
+        return None
+    author = location.author
+    body = (
+        "Zdravo {},\n\n"
+        'na vasoj lokaciji "{}" je ostavljen novi komentar.\n\n'
+        "Od: {} {}\n"
+        "Naslov: {}\n\n"
+        "{}\n\n"
+        "Lokacija: {}/locations/{}\n\n"
+        "Platforma Ribolov"
+    ).format(
+        author.first_name, location.name, commenter.first_name, commenter.last_name, data["title"], data["text"],
+        current_app.config["CLIENT_URL"].rstrip("/"), location.id,
+    )
+    return author.email, 'Novi komentar na lokaciji "{}"'.format(location.name), body
+
+
 @bp.post("/<int:location_id>/comments")
 @login_required
 def create_comment(location_id: int):
-    _get_location(location_id)
+    location = _get_location(location_id)
     data = validate_request(COMMENT_SCHEMA)
+    commenter = current_user()
+    notice = _author_notice(location, commenter, data)
 
-    comment = LocationComment(location_id=location_id, user_id=current_user().id, **data)
+    comment = LocationComment(location_id=location_id, user_id=commenter.id, **data)
     db.session.add(comment)
     try:
         db.session.commit()
@@ -60,4 +93,7 @@ def create_comment(location_id: int):
         db.session.rollback()
         _get_location(location_id)
         raise
+    if notice:
+        # Preko reda u Redis-u, pa ne blokira zahtev; neposlat imejl ne obara komentar koji je vec sacuvan.
+        send_email_async(*notice)
     return jsonify({"comment": serialize_comment(comment)}), 201
