@@ -1,9 +1,10 @@
 """Pracenje lokacija (#29): stanje, izmene, lista i brisanje veza."""
 import pytest
-from sqlalchemy import delete
+from sqlalchemy import delete, event
 
 from app.extensions import db
-from app.models import Location, LocationFollow, Role, User
+from app.models import Location, LocationFollow, LocationRating, Role, User
+from app.modules.location_follows import routes as follow_routes
 
 
 @pytest.fixture
@@ -59,6 +60,52 @@ def test_lista_pracenih_pripada_korisniku_i_paginira_se(client, make_user, make_
     assert {data["items"][0]["id"], next_page["items"][0]["id"]} == {loc.id for loc in locations[:2]}
     assert client.get("/locations/following", headers=auth(second)).get_json()["items"][0]["id"] == locations[2].id
     assert client.get("/locations/{}/follow".format(locations[0].id), headers=auth(second)).get_json() == {"following": False}
+
+
+def test_lista_pracenih_ucitava_ocene_jednim_upitom(client, make_user, make_location, auth):
+    follower, reviewer = make_user(), make_user()
+    locations = [make_location(name) for name in ("Dunav", "Sava", "Tisa")]
+    for location in locations:
+        db.session.add(LocationRating(location_id=location.id, user_id=reviewer.id, value=4))
+    db.session.commit()
+    for location in locations:
+        assert client.post("/locations/{}/follow".format(location.id), headers=auth(follower)).status_code == 200
+
+    queries = []
+
+    def capture(_conn, _cursor, statement, _parameters, _context, _executemany):
+        if "location_ratings" in statement.lower():
+            queries.append(statement)
+
+    event.listen(db.engine, "before_cursor_execute", capture)
+    try:
+        response = client.get("/locations/following?per_page=100", headers=auth(follower))
+    finally:
+        event.remove(db.engine, "before_cursor_execute", capture)
+    assert response.status_code == 200
+    assert len(response.get_json()["items"]) == 3
+    assert all(item["average_rating"] == 4 and item["rating_count"] == 1 for item in response.get_json()["items"])
+    assert len(queries) == 1
+
+
+def test_brisanje_lokacije_tokom_pracenja_vraca_404(client, make_user, make_location, auth, monkeypatch):
+    follower, location = make_user(), make_location()
+    location_id = location.id
+    require_location = follow_routes._require_location
+    calls = 0
+
+    def delete_after_check(current_id):
+        nonlocal calls
+        require_location(current_id)
+        calls += 1
+        if calls == 1:
+            db.session.execute(delete(Location).where(Location.id == current_id))
+            db.session.commit()
+
+    monkeypatch.setattr(follow_routes, "_require_location", delete_after_check)
+    response = client.post("/locations/{}/follow".format(location_id), headers=auth(follower))
+    assert response.status_code == 404
+    assert LocationFollow.query.count() == 0
 
 
 @pytest.mark.parametrize("method", ["get", "post", "delete"])

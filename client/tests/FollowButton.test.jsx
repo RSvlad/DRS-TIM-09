@@ -64,4 +64,19 @@ describe("pracenje lokacije", () => {
     await user.click(screen.getByRole("button", { name: "Pokusaj ponovo" }));
     expect(await screen.findByRole("button", { name: "Prati" })).toBeTruthy();
   });
+
+  it("nudi prijavu kada ucitavanje vrati 401", async () => {
+    api.get.mockRejectedValueOnce({ status: 401, message: "Prijava je potrebna." });
+    renderFollow();
+    expect((await screen.findByRole("link", { name: "Prijavi se za pracenje" })).getAttribute("href")).toBe("/login");
+    expect(screen.queryByRole("button", { name: "Ucitavanje..." })).toBeNull();
+  });
+
+  it("nudi prijavu kada promena pracenja vrati 401", async () => {
+    api.post.mockRejectedValueOnce({ status: 401, message: "Prijava je potrebna." });
+    const user = userEvent.setup();
+    renderFollow();
+    await user.click(await screen.findByRole("button", { name: "Prati" }));
+    expect(await screen.findByRole("link", { name: "Prijavi se za pracenje" })).toBeTruthy();
+  });
 });

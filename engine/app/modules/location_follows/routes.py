@@ -8,6 +8,7 @@ from ...extensions import db
 from ...models import Location, LocationFollow
 from ...validation import DEFAULT_PER_PAGE, PAGINATION, validate_args
 from ..auth.decorators import current_user, login_required
+from ..locations.ratings import rating_summaries
 from ..locations.serializers import serialize_location_summary
 from . import bp
 
@@ -38,6 +39,7 @@ def follow_location(location_id: int):
             # Dva istovremena zahteva mogu pokusati da dodaju istu vezu.
             db.session.rollback()
             if db.session.get(LocationFollow, key) is None:
+                _require_location(location_id)  # lokacija je mozda obrisana tokom upisa
                 raise
     return jsonify({"following": True})
 
@@ -65,7 +67,8 @@ def followed_locations():
         .order_by(LocationFollow.created_at.desc(), Location.id.desc())
         .paginate(page=page, per_page=per_page, error_out=False)
     )
+    summaries = rating_summaries(location.id for location in result.items)
     return jsonify({
-        "items": [serialize_location_summary(location) for location in result.items],
+        "items": [serialize_location_summary(location, summaries[location.id]) for location in result.items],
         "page": page, "per_page": per_page, "total": result.total, "pages": result.pages,
     })

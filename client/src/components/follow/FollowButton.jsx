@@ -10,6 +10,7 @@ export default function FollowButton({ locationId }) {
   const toast = useToast();
   const [following, setFollowing] = useState(null);
   const [error, setError] = useState(null);
+  const [needsLogin, setNeedsLogin] = useState(false);
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const isSignedIn = Boolean(user);
@@ -18,12 +19,16 @@ export default function FollowButton({ locationId }) {
     let active = true;
     setFollowing(null);
     setError(null);
+    setNeedsLogin(false);
     setBusy(false);
     if (isSignedIn) {
       api.get(`/locations/${locationId}/follow`).then(({ data }) => {
         if (active) setFollowing(data.following);
       }).catch((err) => {
-        if (active && err.status !== 401) setError(err.message);
+        if (active) {
+          if (err.status === 401) setNeedsLogin(true);
+          else setError(err.message);
+        }
       });
     }
     return () => { active = false; };
@@ -37,13 +42,14 @@ export default function FollowButton({ locationId }) {
       setFollowing(data.following);
       toast.success(data.following ? "Lokacija se sada prati." : "Lokacija se vise ne prati.");
     } catch (err) {
-      if (err.status !== 401) toast.error(err.message);
+      if (err.status === 401) setNeedsLogin(true);
+      else toast.error(err.message);
     } finally {
       setBusy(false);
     }
   }
 
-  if (!isSignedIn) return (
+  if (!isSignedIn || needsLogin) return (
     <Link className="button-link" to="/login" state={{ from: currentLocation }}>
       Prijavi se za pracenje
     </Link>
