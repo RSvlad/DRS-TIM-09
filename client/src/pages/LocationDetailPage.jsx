@@ -9,6 +9,7 @@ import FollowButton from "../components/follow/FollowButton";
 import WeatherForecast from "../components/weather/WeatherForecast";
 import LocationCatches from "../components/catches/LocationCatches";
 import FavoriteButton from "../components/locations/FavoriteButton";
+import LocationComments from "../components/comments/LocationComments";
 import LocationRating from "../components/locations/LocationRating";
 import RatingSummary from "../components/locations/RatingSummary";
 import { SEASONS, TIMES_OF_DAY, assetUrl } from "../services/config";
@@ -199,6 +200,7 @@ export default function LocationDetailPage() {
       <WeatherForecast locationId={location.id} lat={latitude} lon={longitude} />
       <LocationCatches locationId={location.id} />
       <LocationRating location={location} onSummaryChange={handleRatingChange} />
+      <LocationComments locationId={location.id} />
 
       <ConfirmDialog
         open={confirmDelete}

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, Optional
 
+from ...models.comment import LocationComment
 from ...models.location import FishSpecies, Location
 from ..uploads.service import image_url
 from .favorites import favorite_counts
@@ -11,6 +12,20 @@ from .ratings import RatingSummary, rating_summaries
 
 def serialize_species(species: FishSpecies) -> Dict[str, Any]:
     return {"id": species.id, "name": species.name}
+
+
+def serialize_comment(comment: LocationComment) -> Dict[str, Any]:
+    user = comment.user
+    return {
+        "id": comment.id,
+        "location_id": comment.location_id,
+        "title": comment.title,
+        "text": comment.text,
+        "image_url": image_url(comment.image_id),
+        # Za komentatora samo ime i prezime (bez imejla i adrese), kao za autora lokacije.
+        "user": {"id": user.id, "first_name": user.first_name, "last_name": user.last_name},
+        "created_at": comment.created_at.isoformat(),
+    }
 
 
 def serialize_location(location: Location, rating: Optional[RatingSummary] = None,
