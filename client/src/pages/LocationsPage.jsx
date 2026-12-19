@@ -1,7 +1,8 @@
-﻿import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import api from "../services/api";
 import { useAuth } from "../hooks/useAuth";
+import { useFavoriteIds } from "../hooks/useFavoriteIds";
 import { useSpecies } from "../hooks/useSpecies";
 import LocationCard from "../components/locations/LocationCard";
 import { DIFFICULTIES, LOCATION_LIMITS, LOCATION_TAGS, ROLES, WATER_TYPES } from "../services/config";
@@ -33,10 +34,11 @@ function readParams(searchParams) {
 }
 
 export default function LocationsPage() {
-  const { role } = useAuth();
+  const { user, role } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const { page, q, waterType, difficulty, species, tags } = readParams(searchParams);
   const { species: allSpecies, error: speciesError, retry: retrySpecies } = useSpecies();
+  const { ids: favoriteIds, error: favoritesError, setFavorite } = useFavoriteIds();
 
   const [data, setData] = useState(null);
   const [loadError, setLoadError] = useState(null);
@@ -102,6 +104,16 @@ export default function LocationsPage() {
     next.tags.forEach((tag) => params.set(tag, "true"));
     setSearchParams(params);
   }
+
+  // Posle dodavanja ili uklanjanja omiljene srce i broj na kartici se menjaju bez ponovnog ucitavanja liste.
+  const handleFavoriteChange = (locationId, body) => {
+    setFavorite(locationId, body.is_favorite);
+    setData((current) => current && {
+      ...current,
+      items: current.items.map((item) =>
+        item.id === locationId ? { ...item, favorites_count: body.favorites_count } : item),
+    });
+  };
 
   const toggle = (list, value) => (list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
   const goToPage = (target) => updateParams({ page: target, q });
@@ -199,6 +211,10 @@ export default function LocationsPage() {
         </div>
       </form>
 
+      {user && favoritesError && (
+        <p className="field-hint" role="status">Omiljene lokacije trenutno nisu dostupne: {favoritesError}</p>
+      )}
+
       {loadError && (
         <div>
           <p className="form-error" role="alert">{loadError}</p>
@@ -218,7 +234,14 @@ export default function LocationsPage() {
 
           {data.items.length > 0 && (
             <div className="location-grid" aria-busy={loading}>
-              {data.items.map((location) => <LocationCard key={location.id} location={location} />)}
+              {data.items.map((location) => (
+                <LocationCard
+                  key={location.id}
+                  location={location}
+                  isFavorite={user ? (favoriteIds ? favoriteIds.has(location.id) : null) : false}
+                  onFavoriteChange={handleFavoriteChange}
+                />
+              ))}
             </div>
           )}
 

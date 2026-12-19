@@ -1,11 +1,15 @@
 import { Link } from "react-router-dom";
 import { assetUrl } from "../../services/config";
 import { difficultyLabel, speciesNames, waterTypeLabel } from "../../services/locations";
+import FavoriteButton from "./FavoriteButton";
 import LocationTags from "./LocationTags";
 import RatingSummary from "./RatingSummary";
 
-/** Kartica lokacije u listi (stavka iz GET /locations). */
-export default function LocationCard({ location }) {
+/**
+ * Kartica lokacije u listi (stavka iz GET /locations). `isFavorite` (true, false ili null dok se ucitava) i
+ * `onFavoriteChange` dolaze sa stranice koja zna koje su lokacije omiljene (#22).
+ */
+export default function LocationCard({ location, isFavorite = false, onFavoriteChange }) {
   const { id, name, image_url: imageUrl, water_type: waterType, difficulty, species, author } = location;
   const url = `/locations/${id}`;
   return (
@@ -23,6 +27,14 @@ export default function LocationCard({ location }) {
         <p className="location-card-meta">{waterTypeLabel(waterType)} · Tezina: {difficultyLabel(difficulty).toLowerCase()}</p>
         <p className="location-card-rating">
           <RatingSummary average={location.average_rating} count={location.rating_count} />
+        </p>
+        <p className="location-card-favorite">
+          <FavoriteButton
+            locationId={id}
+            isFavorite={isFavorite}
+            count={location.favorites_count}
+            onChange={onFavoriteChange}
+          />
         </p>
         <p className="location-card-species">{speciesNames(species)}</p>
         <LocationTags location={location} />
