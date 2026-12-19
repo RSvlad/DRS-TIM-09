@@ -9,6 +9,7 @@ import { location } from "./fixtures";
 vi.mock("../src/services/api", () => ({ default: { get: vi.fn(), put: vi.fn(), delete: vi.fn() } }));
 const auth = { user: null };
 vi.mock("../src/hooks/useAuth", () => ({ useAuth: () => auth }));
+const emptyComments = { data: { items: [], page: 1, per_page: 10, total: 0, pages: 0 } };
 const toast = { success: vi.fn(), error: vi.fn(), info: vi.fn() };
 vi.mock("../src/hooks/useToast", () => ({ useToast: () => toast }));
 
@@ -24,9 +25,14 @@ const renderPage = () =>
 
 beforeEach(() => {
   auth.user = null;
-  api.get.mockReset().mockImplementation((url) =>
-    Promise.resolve({ data: url.endsWith("/rating") ? { average_rating: null, rating_count: 0, my_rating: null } : { location } })
-  );
+  const responses = {
+    "/rating": { average_rating: null, rating_count: 0, my_rating: null },
+    "/comments": { items: [], page: 1, per_page: 10, total: 0, pages: 0 },
+  };
+  api.get.mockReset().mockImplementation((url) => {
+    const suffix = Object.keys(responses).find((s) => url.endsWith(s));
+    return Promise.resolve({ data: suffix ? responses[suffix] : { location } });
+  });
   api.put.mockReset();
   api.delete.mockReset().mockResolvedValue({});
 });
@@ -68,6 +74,7 @@ describe("stranica lokacije", () => {
     const other = { ...location, id: 8, name: "Savsko jezero" };
     api.get.mockImplementation((url) => {
       if (url.endsWith("/rating")) return Promise.resolve({ data: { average_rating: null, rating_count: 0, my_rating: null } });
+      if (url.endsWith("/comments")) return Promise.resolve({ data: { items: [], page: 1, per_page: 10, total: 0, pages: 0 } });
       return Promise.resolve({ data: { location: url === "/locations/8" ? other : location } });
     });
     let finishPut;
@@ -105,6 +112,7 @@ describe("omiljene na stranici lokacije", () => {
   const withFavorite = (favorite) =>
     api.get.mockImplementation((url) => {
       if (url.endsWith("/rating")) return Promise.resolve({ data: { average_rating: null, rating_count: 0, my_rating: null } });
+      if (url.endsWith("/comments")) return Promise.resolve(emptyComments);
       if (url === "/locations/7/favorite") return Promise.resolve({ data: favorite });
       return Promise.resolve({ data: { location: { ...location, favorites_count: 1 } } });
     });
@@ -156,6 +164,7 @@ describe("omiljene na stranici lokacije", () => {
     auth.user = { id: 99 };
     api.get.mockImplementation((url) => {
       if (url.endsWith("/rating")) return Promise.resolve({ data: { average_rating: null, rating_count: 0, my_rating: null } });
+      if (url.endsWith("/comments")) return Promise.resolve(emptyComments);
       if (url === "/locations/7/favorite") return Promise.reject({ status: 500, message: "x" });
       return Promise.resolve({ data: { location } });
     });
@@ -170,6 +179,7 @@ describe("omiljene na stranici lokacije", () => {
     const other = { ...location, id: 8, name: "Savsko jezero", favorites_count: 0 };
     api.get.mockImplementation((url) => {
       if (url.endsWith("/rating")) return Promise.resolve({ data: { average_rating: null, rating_count: 0, my_rating: null } });
+      if (url.endsWith("/comments")) return Promise.resolve(emptyComments);
       if (url.endsWith("/favorite")) return Promise.resolve({ data: { is_favorite: false, favorites_count: url.includes("/8/") ? 0 : 1 } });
       return Promise.resolve({ data: { location: url === "/locations/8" ? other : { ...location, favorites_count: 1 } } });
     });
@@ -207,6 +217,7 @@ describe("ponovni pokusaj za omiljene", () => {
     let favoriteCalls = 0;
     api.get.mockImplementation((url) => {
       if (url.endsWith("/rating")) return Promise.resolve(rating);
+      if (url.endsWith("/comments")) return Promise.resolve(emptyComments);
       if (url === "/locations/7/favorite") {
         favoriteCalls += 1;
         return favoriteCalls === 1 ? Promise.reject({ status: 500, message: "x" }) : Promise.resolve(liked);
@@ -229,6 +240,7 @@ describe("ponovni pokusaj za omiljene", () => {
     let favoriteCalls = 0;
     api.get.mockImplementation((url) => {
       if (url.endsWith("/rating")) return Promise.resolve(rating);
+      if (url.endsWith("/comments")) return Promise.resolve(emptyComments);
       if (url === "/locations/7/favorite") {
         favoriteCalls += 1;
         return favoriteCalls === 1 ? Promise.reject({ status: 500, message: "x" }) : Promise.resolve(liked);

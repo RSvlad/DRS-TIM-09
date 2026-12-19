@@ -9,6 +9,7 @@
     PUT    /locations/<id>/image    slika lokacije, multipart polje "file", samo autor lokacije
 
 Ocene lokacija (#21) su u `rating_routes.py`: /locations/<id>/rating.
+Komentari (#23) su u `comment_routes.py`: /locations/<id>/comments.
 """
 from __future__ import annotations
 
@@ -17,6 +18,7 @@ from sqlalchemy.orm import joinedload, selectinload
 
 from ...errors import ConflictError, ForbiddenError, NotFoundError, ValidationError
 from ...extensions import db
+from ...models.comment import LocationComment
 from ...models.location import DIFFICULTIES, SEASONS, TIMES_OF_DAY, WATER_TYPES, FishSpecies, Location
 from ...models.catch import Catch
 from ...models.user import Role
@@ -205,9 +207,18 @@ def delete_location(location_id: int):
             details={"catches": catch_count},
         )
     image_id = location.image_id
-    db.session.delete(location)  # brisu se i veze sa vrstama riba (location_fish)
+    # Slike ulova uz komentare pripadaju komentatorima, ne autoru, pa se ne brisu kaskadno: kad komentari nestanu
+    # sa lokacijom, njihove slike bi ostale u tabeli `images` bez ikoga ko ih koristi.
+    comment_image_ids = [
+        row.image_id for row in
+        db.session.query(LocationComment.image_id)
+        .filter(LocationComment.location_id == location_id, LocationComment.image_id.isnot(None))
+    ]
+    db.session.delete(location)  # brisu se i veze sa vrstama riba (location_fish) i komentari (ON DELETE CASCADE)
     db.session.flush()
     uploads.delete_image(image_id)  # slika se brise posle lokacije, da ne pukne spoljni kljuc
+    for comment_image_id in comment_image_ids:
+        uploads.delete_image(comment_image_id)
     db.session.commit()
     invalidate_location_caches()
     return "", 204

@@ -86,3 +86,9 @@ export const LOCATION_LIMITS = {
   anglers: { min: 1, max: 20 },
   species: { min: 1, max: 10 },
 };
+
+// Komentari (#23), kao COMMENT_SCHEMA u engine/app/modules/locations/comment_routes.py.
+export const COMMENT_LIMITS = {
+  title: 150,
+  text: 2000,
+};
