@@ -5,13 +5,14 @@ import { useAuth } from "./useAuth";
 /**
  * Id-jevi omiljenih lokacija prijavljenog korisnika (#22), da kartice u listi znaju koje srce je popunjeno
  * bez poziva po kartici. `ids` je Set, a dok se ucitava (ili ako ucitavanje nije uspelo) null.
- * `setFavorite(locationId, isFavorite)` uskladjuje Set posle dodavanja ili uklanjanja.
+ * `setFavorite(locationId, isFavorite)` uskladjuje Set posle dodavanja ili uklanjanja, a `retry` ponovo ucitava posle greske.
  */
 export function useFavoriteIds() {
   const { user } = useAuth();
   const userId = user ? user.id : null;
   const [ids, setIds] = useState(null);
   const [error, setError] = useState(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     setIds(null);
@@ -22,7 +23,7 @@ export function useFavoriteIds() {
       .then(({ data }) => { if (!cancelled) setIds(new Set(data.ids)); })
       .catch((err) => { if (!cancelled && err.status !== 401) setError(err.message); });
     return () => { cancelled = true; };
-  }, [userId]);
+  }, [userId, attempt]);
 
   const setFavorite = useCallback((locationId, isFavorite) => {
     setIds((current) => {
@@ -34,5 +35,10 @@ export function useFavoriteIds() {
     });
   }, []);
 
-  return { ids, error, setFavorite };
+  const retry = useCallback(() => {
+    setError(null);
+    setAttempt((n) => n + 1);
+  }, []);
+
+  return { ids, error, setFavorite, retry };
 }

@@ -36,6 +36,8 @@ export default function LocationDetailPage() {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState(null);
   const [isFavorite, setIsFavorite] = useState(null); // null dok se ne ucita ili ako korisnik nije prijavljen
+  const [favoriteFailed, setFavoriteFailed] = useState(false);
+  const [favoriteAttempt, setFavoriteAttempt] = useState(0);
   const requestId = useRef(0);
   const idRef = useRef(id); // trenutna lokacija: zakasneli odgovor za staru se ignorise
   idRef.current = id;
@@ -60,6 +62,7 @@ export default function LocationDetailPage() {
   const userId = user ? user.id : null;
   useEffect(() => {
     setIsFavorite(null);
+    setFavoriteFailed(false);
     if (userId === null) return undefined;
     let cancelled = false;
     api.get(`/locations/${id}/favorite`)
@@ -71,9 +74,12 @@ export default function LocationDetailPage() {
             current && String(current.id) === String(id) ? { ...current, favorites_count: data.favorites_count } : current);
         }
       })
-      .catch(() => {}); // srce ostaje onemoguceno; ostatak stranice radi
+      // Srce ostaje onemoguceno, uz poruku i dugme za ponovni pokusaj; ostatak stranice radi.
+      .catch((err) => { if (!cancelled && err.status !== 401) setFavoriteFailed(true); });
     return () => { cancelled = true; };
-  }, [id, userId]);
+  }, [id, userId, favoriteAttempt]);
+
+  const retryFavorite = () => setFavoriteAttempt((n) => n + 1);
 
   const handleDelete = async () => {
     setDeleting(true);
@@ -100,7 +106,7 @@ export default function LocationDetailPage() {
         <p className="form-error" role="alert">
           {error.status === 404 ? "Lokacija ne postoji." : error.message}
         </p>
-        {error.status !== 404 && <button type="button" onClick={load}>Pokusaj ponovo</button>}{" "}
+        {error.status !== 404 && <button type="button" onClick={() => { retryFavorite(); load(); }}>Pokusaj ponovo</button>}{" "}
         <Link to="/locations">Nazad na lokacije</Link>
       </section>
     );
@@ -147,6 +153,12 @@ export default function LocationDetailPage() {
               count={location.favorites_count}
               onChange={handleFavoriteChange}
             />
+            {user && favoriteFailed && (
+              <span className="field-hint" role="status">
+                Omiljene trenutno nisu dostupne.{" "}
+                <button type="button" className="button-secondary button-small" onClick={retryFavorite}>Pokusaj ponovo</button>
+              </span>
+            )}
             <FollowButton locationId={location.id} />
             {isOwner && (
               <>

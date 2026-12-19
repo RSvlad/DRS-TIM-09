@@ -162,3 +162,25 @@ describe("omiljene na kartici", () => {
     expect(await screen.findByText(/trenutno nisu dostupne: Nedostupno\./)).toBeTruthy();
   });
 });
+
+describe("ponovni pokusaj za omiljene na listi", () => {
+  it("dugme ponovo ucitava id-jeve omiljenih posle greske", async () => {
+    auth.user = { id: 99 };
+    let idsCalls = 0;
+    api.get.mockImplementation(async (url) => {
+      if (url === "/locations/species") return { data: { items: [] } };
+      if (url === "/locations/favorites/ids") {
+        idsCalls += 1;
+        if (idsCalls === 1) throw { status: 500, message: "Nedostupno." };
+        return { data: { ids: [7] } };
+      }
+      return { data: { items: [{ ...location, favorites_count: 2 }], total: 1, pages: 1 } };
+    });
+    const user = userEvent.setup();
+    renderAt("/locations");
+    expect(await screen.findByText(/trenutno nisu dostupne: Nedostupno\./)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Pokusaj ponovo" }));
+    expect(await screen.findByRole("button", { name: /Ukloni iz omiljenih/ })).toBeTruthy();
+    expect(screen.queryByText(/trenutno nisu dostupne/)).toBeNull();
+  });
+});

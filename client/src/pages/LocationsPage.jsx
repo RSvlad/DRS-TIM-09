@@ -38,7 +38,7 @@ export default function LocationsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { page, q, waterType, difficulty, species, tags } = readParams(searchParams);
   const { species: allSpecies, error: speciesError, retry: retrySpecies } = useSpecies();
-  const { ids: favoriteIds, error: favoritesError, setFavorite } = useFavoriteIds();
+  const { ids: favoriteIds, error: favoritesError, setFavorite, retry: retryFavorites } = useFavoriteIds();
 
   const [data, setData] = useState(null);
   const [loadError, setLoadError] = useState(null);
@@ -212,7 +212,10 @@ export default function LocationsPage() {
       </form>
 
       {user && favoritesError && (
-        <p className="field-hint" role="status">Omiljene lokacije trenutno nisu dostupne: {favoritesError}</p>
+        <p className="field-hint" role="status">
+          Omiljene lokacije trenutno nisu dostupne: {favoritesError}{" "}
+          <button type="button" className="button-secondary button-small" onClick={retryFavorites}>Pokusaj ponovo</button>
+        </p>
       )}
 
       {loadError && (
