@@ -100,3 +100,100 @@ describe("stranica lokacije", () => {
     expect(await screen.findByText("Lokacija ne postoji.")).toBeTruthy();
   });
 });
+
+describe("omiljene na stranici lokacije", () => {
+  const withFavorite = (favorite) =>
+    api.get.mockImplementation((url) => {
+      if (url.endsWith("/rating")) return Promise.resolve({ data: { average_rating: null, rating_count: 0, my_rating: null } });
+      if (url === "/locations/7/favorite") return Promise.resolve({ data: favorite });
+      return Promise.resolve({ data: { location: { ...location, favorites_count: 1 } } });
+    });
+
+  it("neprijavljen vidi broj, a stanje omiljene se ne trazi", async () => {
+    withFavorite({ is_favorite: false, favorites_count: 1 });
+    renderPage();
+    expect(await screen.findByRole("heading", { name: "Dunav kod Zemuna" })).toBeTruthy();
+    expect(screen.getByText("(omiljena kod 1 korisnika)")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /omiljen/i })).toBeNull();
+    expect(api.get.mock.calls.some(([url]) => url.endsWith("/favorite"))).toBe(false);
+  });
+
+  it("prijavljen vidi svoje stanje i svez broj, a klik uklanja lokaciju iz omiljenih", async () => {
+    auth.user = { id: 99 };
+    withFavorite({ is_favorite: true, favorites_count: 5 });
+    api.delete.mockResolvedValue({});
+    const user = userEvent.setup();
+    renderPage();
+    const heart = await screen.findByRole("button", { name: "Ukloni iz omiljenih (omiljena kod 5 korisnika)" });
+    expect(heart.getAttribute("aria-pressed")).toBe("true");
+
+    withFavorite({ is_favorite: false, favorites_count: 4 });
+    await user.click(heart);
+    expect(api.delete).toHaveBeenCalledWith("/locations/7/favorite");
+    expect(await screen.findByRole("button", { name: "Dodaj u omiljene (omiljena kod 4 korisnika)" })).toBeTruthy();
+  });
+
+  it("klik dodaje lokaciju u omiljene", async () => {
+    auth.user = { id: 99 };
+    withFavorite({ is_favorite: false, favorites_count: 1 });
+    api.put.mockResolvedValue({ data: { is_favorite: true, favorites_count: 2 } });
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: /Dodaj u omiljene/ }));
+    expect(api.put).toHaveBeenCalledWith("/locations/7/favorite");
+    expect(await screen.findByRole("button", { name: "Ukloni iz omiljenih (omiljena kod 2 korisnika)" })).toBeTruthy();
+  });
+
+  it("autor moze da doda i sopstvenu lokaciju", async () => {
+    auth.user = { id: 3 };
+    withFavorite({ is_favorite: false, favorites_count: 1 });
+    renderPage();
+    const heart = await screen.findByRole("button", { name: /Dodaj u omiljene/ });
+    expect(heart.disabled).toBe(false);
+  });
+
+  it("srce je onemoguceno dok stanje ne stigne, a ako ne stigne ostatak stranice radi", async () => {
+    auth.user = { id: 99 };
+    api.get.mockImplementation((url) => {
+      if (url.endsWith("/rating")) return Promise.resolve({ data: { average_rating: null, rating_count: 0, my_rating: null } });
+      if (url === "/locations/7/favorite") return Promise.reject({ status: 500, message: "x" });
+      return Promise.resolve({ data: { location } });
+    });
+    renderPage();
+    const heart = await screen.findByRole("button", { name: /omiljen/ });
+    expect(heart.disabled).toBe(true);
+    expect(screen.getByRole("heading", { name: "Dunav kod Zemuna" })).toBeTruthy();
+  });
+
+  it("odlazak na drugu lokaciju dok se omiljena cuva ne dira novu lokaciju", async () => {
+    auth.user = { id: 99 };
+    const other = { ...location, id: 8, name: "Savsko jezero", favorites_count: 0 };
+    api.get.mockImplementation((url) => {
+      if (url.endsWith("/rating")) return Promise.resolve({ data: { average_rating: null, rating_count: 0, my_rating: null } });
+      if (url.endsWith("/favorite")) return Promise.resolve({ data: { is_favorite: false, favorites_count: url.includes("/8/") ? 0 : 1 } });
+      return Promise.resolve({ data: { location: url === "/locations/8" ? other : { ...location, favorites_count: 1 } } });
+    });
+    let finishPut;
+    api.put.mockReturnValue(new Promise((resolve) => { finishPut = resolve; }));
+    function GoTo() {
+      const navigate = useNavigate();
+      return <button type="button" onClick={() => navigate("/locations/8")}>Na drugu lokaciju</button>;
+    }
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={["/locations/7"]}>
+        <GoTo />
+        <Routes>
+          <Route path="/locations/:id" element={<LocationDetailPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+    await user.click(await screen.findByRole("button", { name: /Dodaj u omiljene/ }));
+    await user.click(screen.getByRole("button", { name: "Na drugu lokaciju" }));
+    expect(await screen.findByRole("heading", { name: "Savsko jezero" })).toBeTruthy();
+
+    await act(async () => { finishPut({ data: { is_favorite: true, favorites_count: 2 } }); });
+    // nova lokacija ostaje sa svojim stanjem: nije omiljena, 0 korisnika
+    expect(await screen.findByRole("button", { name: "Dodaj u omiljene (omiljena kod 0 korisnika)" })).toBeTruthy();
+  });
+});

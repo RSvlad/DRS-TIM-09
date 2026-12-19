@@ -8,6 +8,7 @@ import LocationTags from "../components/locations/LocationTags";
 import FollowButton from "../components/follow/FollowButton";
 import WeatherForecast from "../components/weather/WeatherForecast";
 import LocationCatches from "../components/catches/LocationCatches";
+import FavoriteButton from "../components/locations/FavoriteButton";
 import LocationRating from "../components/locations/LocationRating";
 import RatingSummary from "../components/locations/RatingSummary";
 import { SEASONS, TIMES_OF_DAY, assetUrl } from "../services/config";
@@ -34,7 +35,10 @@ export default function LocationDetailPage() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState(null);
+  const [isFavorite, setIsFavorite] = useState(null); // null dok se ne ucita ili ako korisnik nije prijavljen
   const requestId = useRef(0);
+  const idRef = useRef(id); // trenutna lokacija: zakasneli odgovor za staru se ignorise
+  idRef.current = id;
 
   const load = useCallback(async () => {
     const current = ++requestId.current;
@@ -51,6 +55,25 @@ export default function LocationDetailPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  // Da li je lokacija moja omiljena, cita se posebno: detalj je javan, pa to ne sadrzi. Odgovor nosi i svez broj.
+  const userId = user ? user.id : null;
+  useEffect(() => {
+    setIsFavorite(null);
+    if (userId === null) return undefined;
+    let cancelled = false;
+    api.get(`/locations/${id}/favorite`)
+      .then(({ data }) => {
+        if (cancelled) return;
+        setIsFavorite(Boolean(data.is_favorite));
+        if (data.favorites_count != null) {
+          setLocation((current) =>
+            current && String(current.id) === String(id) ? { ...current, favorites_count: data.favorites_count } : current);
+        }
+      })
+      .catch(() => {}); // srce ostaje onemoguceno; ostatak stranice radi
+    return () => { cancelled = true; };
+  }, [id, userId]);
 
   const handleDelete = async () => {
     setDeleting(true);
@@ -91,6 +114,13 @@ export default function LocationDetailPage() {
     setLocation((current) =>
       current && current.id === ratedId ? { ...current, average_rating: average, rating_count: count } : current
     );
+  // Odgovor za drugu lokaciju (korisnik je otisao dok se cuvalo) ne sme da dira trenutnu.
+  const handleFavoriteChange = (changedId, body) => {
+    if (String(changedId) !== String(idRef.current)) return;
+    setIsFavorite(body.is_favorite);
+    setLocation((current) =>
+      current && current.id === changedId ? { ...current, favorites_count: body.favorites_count } : current);
+  };
   const { latitude, longitude } = location;
 
   return (
@@ -111,6 +141,12 @@ export default function LocationDetailPage() {
           </p>
           <LocationTags location={location} />
           <div className="location-actions">
+            <FavoriteButton
+              locationId={location.id}
+              isFavorite={user ? isFavorite : false}
+              count={location.favorites_count}
+              onChange={handleFavoriteChange}
+            />
             <FollowButton locationId={location.id} />
             {isOwner && (
               <>
