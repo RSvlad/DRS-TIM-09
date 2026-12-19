@@ -11,14 +11,17 @@ from __future__ import annotations
 
 from flask import jsonify
 from sqlalchemy import delete, func, or_
+from sqlalchemy.exc import IntegrityError
 
 from ... import realtime
-from ...errors import ApiError, ForbiddenError, NotFoundError
+from ...errors import ApiError, ConflictError, ForbiddenError, NotFoundError
 from ...extensions import db
 from ...models.user import Role, User
+from ...models import Catch, Location
 from ...validation import DEFAULT_PER_PAGE, PAGINATION, Choice, String, validate_args
 from ..auth import login_attempts
 from ..auth.decorators import current_user, role_required
+from ..locations.cache import invalidate_location_caches
 from . import bp
 from .serializers import admin_user
 
@@ -31,6 +34,20 @@ LIST_ARGS = {
 }
 
 USER_NOT_FOUND = "Korisnik ne postoji."
+
+
+def _other_users_catches_on_locations(user_id: int) -> int:
+    return (
+        db.session.query(Catch.id).join(Location, Catch.location_id == Location.id)
+        .filter(Location.author_id == user_id, Catch.user_id != user_id).count()
+    )
+
+
+def _raise_catches_conflict(count: int) -> None:
+    raise ConflictError(
+        "Nalog ne moze da se obrise jer su na njegovim lokacijama zabelezeni tudji ulovi.",
+        code="user_locations_have_catches", details={"catches": count},
+    )
 
 
 def _like_pattern(text: str) -> str:
@@ -90,18 +107,35 @@ def delete_user(user_id: int):
     if user_id == admin.id:
         raise ForbiddenError("Ne mozete obrisati sopstveni nalog.", code="cannot_delete_self")
 
-    user = db.session.get(User, user_id)
+    # Zakljucaj nalog i njegove lokacije pre provere ulova i brisanja.
+    user = db.session.get(User, user_id, with_for_update=True)
     if user is None:
         raise NotFoundError(USER_NOT_FOUND, code="user_not_found")
     if user.role == Role.ADMINISTRATOR:
         raise ForbiddenError("Nalog administratora ne moze da se obrise.", code="cannot_delete_admin")
 
     email = user.email
+    Location.query.filter(Location.author_id == user_id).with_for_update().all()
+    other_catches = _other_users_catches_on_locations(user_id)
+    if other_catches:
+        _raise_catches_conflict(other_catches)
+
     # Brisanje naredbom (a ne `session.delete`) da bi istovremeno brisanje istog naloga dalo 404, a ne gresku.
-    deleted = db.session.execute(delete(User).where(User.id == user_id)).rowcount
-    db.session.commit()
+    try:
+        # Sopstveni ulovi se brisu pre lokacija zbog RESTRICT spoljnog kljuca.
+        db.session.execute(delete(Catch).where(Catch.user_id == user_id))
+        deleted = db.session.execute(delete(User).where(User.id == user_id)).rowcount
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        # Ako je u medjuvremenu dodat tudji ulov, vrati jasan odgovor.
+        other_catches = _other_users_catches_on_locations(user_id)
+        if other_catches:
+            _raise_catches_conflict(other_catches)
+        raise
     if not deleted:
         raise NotFoundError(USER_NOT_FOUND, code="user_not_found")
+    invalidate_location_caches()  # nalog nosi lokacije i ocene (ON DELETE CASCADE), pa kes liste vise ne vazi
 
     realtime.disconnect_user(user_id)  # obrisan nalog ne prima vise WebSocket dogadjaje
 

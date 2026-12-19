@@ -7,15 +7,18 @@
     PUT    /locations/<id>          izmena (salju se sva polja), samo autor lokacije
     DELETE /locations/<id>          brisanje sa slikom, samo autor lokacije     -> 204
     PUT    /locations/<id>/image    slika lokacije, multipart polje "file", samo autor lokacije
+
+Ocene lokacija (#21) su u `rating_routes.py`: /locations/<id>/rating.
 """
 from __future__ import annotations
 
 from flask import jsonify, request
 from sqlalchemy.orm import joinedload, selectinload
 
-from ...errors import ForbiddenError, NotFoundError, ValidationError
+from ...errors import ConflictError, ForbiddenError, NotFoundError, ValidationError
 from ...extensions import db
 from ...models.location import DIFFICULTIES, SEASONS, TIMES_OF_DAY, WATER_TYPES, FishSpecies, Location
+from ...models.catch import Catch
 from ...models.user import Role
 from ...validation import (
     DEFAULT_PER_PAGE, PAGINATION, Boolean, Choice, Float, Integer, IntegerList, QueryBoolean, QueryInteger,
@@ -24,6 +27,8 @@ from ...validation import (
 from ..auth.decorators import current_user, login_required, role_required
 from ..uploads import service as uploads
 from . import bp
+from .cache import invalidate_location_caches
+from .ratings import rating_summaries
 from .serializers import serialize_location, serialize_location_summary, serialize_species
 
 # Ista sema za kreiranje i izmenu.
@@ -74,9 +79,14 @@ def _get_location(location_id: int) -> Location:
     return location
 
 
-def _get_own_location(location_id: int) -> Location:
+def _get_own_location(location_id: int, *, for_update: bool = False) -> Location:
     """Lokacija koju sme da menja samo njen autor (drugi korisnik dobija 403)."""
-    location = _get_location(location_id)
+    query = Location.query.filter_by(id=location_id)
+    if for_update:
+        query = query.with_for_update()
+    location = query.first()
+    if location is None:
+        raise NotFoundError("Lokacija ne postoji.")
     if location.author_id != current_user().id:
         raise ForbiddenError("Samo autor lokacije moze da je menja.")
     return location
@@ -140,8 +150,10 @@ def list_locations():
     result = query.order_by(Location.created_at.desc(), Location.id.desc()).paginate(
         page=page, per_page=per_page, error_out=False
     )
+    # Prosek i broj ocena za celu stranicu jednim upitom, ne po lokaciji.
+    summaries = rating_summaries(location.id for location in result.items)
     return jsonify({
-        "items": [serialize_location_summary(location) for location in result.items],
+        "items": [serialize_location_summary(location, summaries[location.id]) for location in result.items],
         "page": page,
         "per_page": per_page,
         "total": result.total,
@@ -157,6 +169,7 @@ def create_location():
     _apply(location, data)
     db.session.add(location)
     db.session.commit()
+    invalidate_location_caches()
     return jsonify({"location": serialize_location(location)}), 201
 
 
@@ -172,18 +185,28 @@ def update_location(location_id: int):
     data = validate_request(LOCATION_SCHEMA)
     _apply(location, data)
     db.session.commit()
+    invalidate_location_caches()
     return jsonify({"location": serialize_location(location)})
 
 
 @bp.delete("/<int:location_id>")
 @login_required
 def delete_location(location_id: int):
-    location = _get_own_location(location_id)
+    # Zakljucavanje reda sprecava da se novi ulov veze za lokaciju izmedju provere i brisanja.
+    location = _get_own_location(location_id, for_update=True)
+    catch_count = Catch.query.filter_by(location_id=location.id).count()
+    if catch_count:
+        raise ConflictError(
+            "Lokacija ne moze da se obrise dok su za nju zabelezeni ulovi.",
+            code="location_has_catches",
+            details={"catches": catch_count},
+        )
     image_id = location.image_id
     db.session.delete(location)  # brisu se i veze sa vrstama riba (location_fish)
     db.session.flush()
     uploads.delete_image(image_id)  # slika se brise posle lokacije, da ne pukne spoljni kljuc
     db.session.commit()
+    invalidate_location_caches()
     return "", 204
 
 
@@ -193,4 +216,5 @@ def set_location_image(location_id: int):
     location = _get_own_location(location_id)
     uploads.set_image(location, request.files.get(uploads.FILE_FIELD), current_user())
     db.session.commit()
+    invalidate_location_caches()
     return jsonify({"location": serialize_location(location)})
