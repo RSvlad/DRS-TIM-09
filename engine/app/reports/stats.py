@@ -3,9 +3,8 @@
 Vrednost `None` znaci da podatak jos ne postoji na platformi (modul jos nije napravljen), a ne nulu:
 pregled i PDF tada pisu "jos nije dostupno" umesto da prikazu netacnu nulu.
 
-Lokacije (#19) i ocene (#21) se citaju iz baze. Ulovi (#27) jos ne postoje, pa `most_caught_species` i `catch_count`
-vracaju None; kada se model doda, menja se samo telo tih funkcija (ocekivani oblik rezultata je opisan uz svaku);
-ruta, worker, PDF i UI ostaju isti.
+Lokacije, ocene i ulovi dolaze iz zadataka #19 (Location), #21 (ocene) i #27 (Catch). `None` oznacava podatak
+koji jos ne postoji na platformi; broj ulova je nula kada nema zapisa, a najcesca vrsta vraca praznu mapu.
 """
 from __future__ import annotations
 
@@ -15,7 +14,8 @@ from typing import Dict, List, Optional
 from sqlalchemy import func
 
 from ..extensions import db
-from ..models.location import Location
+from ..models.catch import Catch
+from ..models.location import FishSpecies, Location
 from ..models.rating import LocationRating
 from ..models.user import Role, User
 
@@ -75,20 +75,25 @@ def top_authors(limit: int = TOP_AUTHORS_LIMIT) -> List[dict]:
     ]
 
 
-def most_caught_species() -> Optional[dict]:
+def most_caught_species() -> dict:
     """Najcesce ulovljena vrsta ribe: `{"species": str, "count": int}`, ili `{}` ako jos nema ulova.
 
-    TODO(#27): `SELECT species, COUNT(*) FROM catches GROUP BY species ORDER BY COUNT(*) DESC, species LIMIT 1`.
+    Prazna tabela vraca `{}`; kod izjednacenog broja pobedjuje naziv vrste po abecedi.
     """
-    return None
+    row = (db.session.query(FishSpecies.name, func.count(Catch.id))
+           .join(Catch, Catch.species_id == FishSpecies.id)
+           .group_by(FishSpecies.name)
+           .order_by(func.count(Catch.id).desc(), FishSpecies.name.asc())
+           .first())
+    return {"species": row[0], "count": row[1]} if row else {}
 
 
-def catch_count() -> Optional[int]:
+def catch_count() -> int:
     """Ukupan broj zabelezenih ulova.
 
-    TODO(#27): `return db.session.query(func.count(Catch.id)).scalar()`
+    Vraca nulu kada je dnevnik prazan.
     """
-    return None
+    return int(db.session.query(func.count(Catch.id)).scalar() or 0)
 
 
 def overview() -> dict:

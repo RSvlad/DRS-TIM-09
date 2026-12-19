@@ -15,9 +15,10 @@ from __future__ import annotations
 from flask import jsonify, request
 from sqlalchemy.orm import joinedload, selectinload
 
-from ...errors import ForbiddenError, NotFoundError, ValidationError
+from ...errors import ConflictError, ForbiddenError, NotFoundError, ValidationError
 from ...extensions import db
 from ...models.location import DIFFICULTIES, SEASONS, TIMES_OF_DAY, WATER_TYPES, FishSpecies, Location
+from ...models.catch import Catch
 from ...models.user import Role
 from ...validation import (
     DEFAULT_PER_PAGE, PAGINATION, Boolean, Choice, Float, Integer, IntegerList, QueryBoolean, QueryInteger,
@@ -78,9 +79,14 @@ def _get_location(location_id: int) -> Location:
     return location
 
 
-def _get_own_location(location_id: int) -> Location:
+def _get_own_location(location_id: int, *, for_update: bool = False) -> Location:
     """Lokacija koju sme da menja samo njen autor (drugi korisnik dobija 403)."""
-    location = _get_location(location_id)
+    query = Location.query.filter_by(id=location_id)
+    if for_update:
+        query = query.with_for_update()
+    location = query.first()
+    if location is None:
+        raise NotFoundError("Lokacija ne postoji.")
     if location.author_id != current_user().id:
         raise ForbiddenError("Samo autor lokacije moze da je menja.")
     return location
@@ -186,7 +192,15 @@ def update_location(location_id: int):
 @bp.delete("/<int:location_id>")
 @login_required
 def delete_location(location_id: int):
-    location = _get_own_location(location_id)
+    # Zakljucavanje reda sprecava da se novi ulov veze za lokaciju izmedju provere i brisanja.
+    location = _get_own_location(location_id, for_update=True)
+    catch_count = Catch.query.filter_by(location_id=location.id).count()
+    if catch_count:
+        raise ConflictError(
+            "Lokacija ne moze da se obrise dok su za nju zabelezeni ulovi.",
+            code="location_has_catches",
+            details={"catches": catch_count},
+        )
     image_id = location.image_id
     db.session.delete(location)  # brisu se i veze sa vrstama riba (location_fish)
     db.session.flush()

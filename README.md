@@ -80,6 +80,13 @@ Konekcija se zatvara kada token istekne, posle odjave i posle brisanja naloga. A
 Slanje iz novih modula (npr. obavestenja o ulovu, #30): `realtime.emit_to_user(user_id, dogadjaj, podaci)` ili
 `realtime.emit_to_admins(...)`, posle `db.session.commit()`; u klijentu `useSocketEvent(dogadjaj, handler)`.
 
+Dnevnik ulova (#27, `app/modules/catches`): ribolovac i autor mogu da dodaju ulov bilo kojoj postojecoj lokaciji
+(`POST /catches` sa `species_id`, `location_id`, `weight_kg`, `length_cm`, `caught_at` u formatu `GGGG-MM-DD`),
+vide paginiranu listu svojih ulova (`GET /catches?page=1&per_page=20`), menjaju (`PUT /catches/<id>`) i brisu (`DELETE /catches/<id>`) samo
+svoje zapise. Vrsta i lokacija moraju postojati; tezina i duzina su pozitivne vrednosti, a datum ne moze biti u
+buducnosti po lokalnom vremenu (backend tolerise jedan dan razlike zbog UTC offseta). Opcionu sliku dodati/ukloniti preko `PUT`/`DELETE /catches/<id>/image` (multipart polje `file`).
+Klijent: `/ulovi`. Administratorski PDF izvestaj prikazuje najcescu vrstu i ukupan broj ulova.
+
 Imejl: `send_email_async(to, subject, body)` iz `app/mail` stavlja poruku u red u Redis-u, a salje je zaseban
 worker proces (`pipenv run flask --app wsgi mail-worker` u drugom terminalu; u Docker-u servis `mailer`).
 Bez `SMTP_HOST` poruke se samo ispisuju u log worker-a. Uputstvo i SMTP podesavanja: [docs/imejl.md](docs/imejl.md).

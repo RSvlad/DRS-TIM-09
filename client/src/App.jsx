@@ -14,6 +14,7 @@ import NotFoundPage from "./pages/NotFoundPage";
 import LocationsPage from "./pages/LocationsPage";
 import LocationDetailPage from "./pages/LocationDetailPage";
 import LocationFormPage from "./pages/LocationFormPage";
+import CatchLogPage from "./pages/CatchLogPage";
 
 // `key` po lokaciji: prelaz izmena <-> nova lokacija ne prenosi stanje forme.
 function LocationForm() {
@@ -42,6 +43,10 @@ export default function App() {
         {/* Samo prijavljeni korisnici */}
         <Route element={<ProtectedRoute />}>
           <Route path="/profil" element={<ProfilePage />} />
+        </Route>
+
+        <Route element={<ProtectedRoute roles={[ROLES.RIBOLOVAC, ROLES.AUTOR]} />}>
+          <Route path="/ulovi" element={<CatchLogPage />} />
         </Route>
 
         {/* Samo administrator */}

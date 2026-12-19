@@ -163,7 +163,7 @@ export default function LocationDetailPage() {
         onConfirm={handleDelete}
       >
         <p>Da li ste sigurni da zelite da obrisete lokaciju <strong>{location.name}</strong>?</p>
-        <p className="field-hint">Brise se i njena slika. Ova akcija ne moze da se opozove.</p>
+        <p className="field-hint">Lokacija sa zabelezenim ulovima ne moze da se obrise. U suprotnom se brise i njena slika.</p>
       </ConfirmDialog>
     </section>
   );

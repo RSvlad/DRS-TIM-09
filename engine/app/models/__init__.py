@@ -11,6 +11,7 @@ direktno u bazi, pa baza mora da zna sta da radi sa redovima koji upucuju na obr
 Bez `ondelete` brisanje naloga koji ima takve redove pada na spoljnom kljucu (500). Isto pravilo vazi
 i u migraciji (`sa.ForeignKeyConstraint(..., ondelete=...)`); proveriti da ga `flask db migrate` preneo.
 """
+from .catch import Catch
 from .image import Image
 from .location import FishSpecies, Location, location_fish
 from .rating import LocationRating
@@ -18,6 +19,6 @@ from .role_request import RoleRequest, RoleRequestStatus
 from .user import Role, User
 
 __all__ = [
-    "FishSpecies", "Image", "Location", "LocationRating", "Role", "RoleRequest", "RoleRequestStatus", "User",
+    "Catch", "FishSpecies", "Image", "Location", "LocationRating", "Role", "RoleRequest", "RoleRequestStatus", "User",
     "location_fish",
 ]
