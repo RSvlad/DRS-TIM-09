@@ -28,6 +28,7 @@ from ..auth.decorators import current_user, login_required, role_required
 from ..uploads import service as uploads
 from . import bp
 from .cache import invalidate_location_caches
+from .favorites import favorite_counts
 from .ratings import rating_summaries
 from .serializers import serialize_location, serialize_location_summary, serialize_species
 
@@ -150,10 +151,12 @@ def list_locations():
     result = query.order_by(Location.created_at.desc(), Location.id.desc()).paginate(
         page=page, per_page=per_page, error_out=False
     )
-    # Prosek i broj ocena za celu stranicu jednim upitom, ne po lokaciji.
-    summaries = rating_summaries(location.id for location in result.items)
+    # Prosek, broj ocena i broj omiljenih za celu stranicu po jednim upitom, ne po lokaciji.
+    ids = [location.id for location in result.items]
+    summaries, counts = rating_summaries(ids), favorite_counts(ids)
     return jsonify({
-        "items": [serialize_location_summary(location, summaries[location.id]) for location in result.items],
+        "items": [serialize_location_summary(location, summaries[location.id], counts[location.id])
+                  for location in result.items],
         "page": page,
         "per_page": per_page,
         "total": result.total,

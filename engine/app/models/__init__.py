@@ -12,6 +12,7 @@ Bez `ondelete` brisanje naloga koji ima takve redove pada na spoljnom kljucu (50
 i u migraciji (`sa.ForeignKeyConstraint(..., ondelete=...)`); proveriti da ga `flask db migrate` preneo.
 """
 from .catch import Catch
+from .favorite import LocationFavorite
 from .image import Image
 from .location import FishSpecies, Location, location_fish
 from .location_follow import LocationFollow
@@ -20,6 +21,6 @@ from .role_request import RoleRequest, RoleRequestStatus
 from .user import Role, User
 
 __all__ = [
-    "Catch", "FishSpecies", "Image", "Location", "LocationFollow", "LocationRating", "Role", "RoleRequest", "RoleRequestStatus", "User",
-    "location_fish",
+    "Catch", "FishSpecies", "Image", "Location", "LocationFavorite", "LocationFollow", "LocationRating", "Role",
+    "RoleRequest", "RoleRequestStatus", "User", "location_fish",
 ]

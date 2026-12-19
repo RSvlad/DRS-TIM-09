@@ -21,6 +21,7 @@ export default function Layout() {
           <NavLink to="/" end>Pocetna</NavLink>
           <NavLink to="/locations">Lokacije</NavLink>
           {(role === ROLES.RIBOLOVAC || role === ROLES.AUTOR) && <NavLink to="/ulovi">Moji ulovi</NavLink>}
+          {isAuthenticated && <NavLink to="/omiljene">Omiljene</NavLink>}
           {isAuthenticated && <NavLink to="/profil">Profil</NavLink>}
           {role === ROLES.ADMINISTRATOR && <NavLink to="/admin" end>Administracija</NavLink>}
           {role === ROLES.ADMINISTRATOR && <NavLink to="/admin/zahtevi">Zahtevi</NavLink>}
