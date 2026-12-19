@@ -312,6 +312,11 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
 .location-facts dd { margin: 0; }
 .location-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .location-image-preview { display: block; max-width: 200px; margin-bottom: 1rem; border-radius: 8px; }
+.catch-form { max-width: 760px; margin: 1rem 0 2rem; }
+.catch-form h2 { margin-top: 0; }
+.catch-image { width: 100%; max-height: 220px; object-fit: cover; background: var(--bg); }
+.catch-image-controls { display: flex; align-items: center; gap: 0.75rem; }
+.catch-image-preview { max-width: 180px; max-height: 120px; object-fit: cover; border-radius: 6px; }
 .placeholder-card { border-style: dashed; }
 
 /* Ocene lokacija (#21) */
