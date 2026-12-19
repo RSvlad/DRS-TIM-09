@@ -9,6 +9,7 @@
     PUT    /locations/<id>/image    slika lokacije, multipart polje "file", samo autor lokacije
 
 Ocene lokacija (#21) su u `rating_routes.py`: /locations/<id>/rating.
+Komentari (#23) su u `comment_routes.py`: /locations/<id>/comments.
 """
 from __future__ import annotations
 
