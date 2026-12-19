@@ -8,6 +8,7 @@ import LocationTags from "../components/locations/LocationTags";
 import FollowButton from "../components/follow/FollowButton";
 import WeatherForecast from "../components/weather/WeatherForecast";
 import LocationCatches from "../components/catches/LocationCatches";
+import LocationComments from "../components/comments/LocationComments";
 import LocationRating from "../components/locations/LocationRating";
 import RatingSummary from "../components/locations/RatingSummary";
 import { SEASONS, TIMES_OF_DAY, assetUrl } from "../services/config";
@@ -104,7 +105,7 @@ export default function LocationDetailPage() {
         <div>
           <h1>{location.name}</h1>
           <p className="profile-meta">
-            Autor: {location.author.first_name} {location.author.last_name} · Dodato {formatDate(location.created_at)}
+            Autor: {location.author.first_name} {location.author.last_name} Â· Dodato {formatDate(location.created_at)}
           </p>
           <p className="location-card-rating">
             <RatingSummary average={location.average_rating} count={location.rating_count} />
@@ -151,6 +152,7 @@ export default function LocationDetailPage() {
       <WeatherForecast locationId={location.id} lat={latitude} lon={longitude} />
       <LocationCatches locationId={location.id} />
       <LocationRating location={location} onSummaryChange={handleRatingChange} />
+      <LocationComments locationId={location.id} />
 
       <ConfirmDialog
         open={confirmDelete}

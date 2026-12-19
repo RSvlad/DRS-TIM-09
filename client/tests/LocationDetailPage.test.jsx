@@ -24,9 +24,14 @@ const renderPage = () =>
 
 beforeEach(() => {
   auth.user = null;
-  api.get.mockReset().mockImplementation((url) =>
-    Promise.resolve({ data: url.endsWith("/rating") ? { average_rating: null, rating_count: 0, my_rating: null } : { location } })
-  );
+  const responses = {
+    "/rating": { average_rating: null, rating_count: 0, my_rating: null },
+    "/comments": { items: [], page: 1, per_page: 10, total: 0, pages: 0 },
+  };
+  api.get.mockReset().mockImplementation((url) => {
+    const suffix = Object.keys(responses).find((s) => url.endsWith(s));
+    return Promise.resolve({ data: suffix ? responses[suffix] : { location } });
+  });
   api.put.mockReset();
   api.delete.mockReset().mockResolvedValue({});
 });
@@ -68,6 +73,7 @@ describe("stranica lokacije", () => {
     const other = { ...location, id: 8, name: "Savsko jezero" };
     api.get.mockImplementation((url) => {
       if (url.endsWith("/rating")) return Promise.resolve({ data: { average_rating: null, rating_count: 0, my_rating: null } });
+      if (url.endsWith("/comments")) return Promise.resolve({ data: { items: [], page: 1, per_page: 10, total: 0, pages: 0 } });
       return Promise.resolve({ data: { location: url === "/locations/8" ? other : location } });
     });
     let finishPut;
