@@ -15,6 +15,7 @@ export default function FavoritesPage() {
   const [loadError, setLoadError] = useState(null);
   const [loading, setLoading] = useState(false);
   const requestId = useRef(0);
+  const [reloads, setReloads] = useState(0);
 
   const load = useCallback(async () => {
     const id = ++requestId.current; // odgovor starijeg zahteva ne prepisuje noviji
@@ -37,14 +38,18 @@ export default function FavoritesPage() {
     }
   }, [page, setSearchParams]);
 
+  // `reloads` ponovo pokrece ucitavanje najnovijim `load` (sa trenutnom stranom), a ne onim iz trenutka klika.
   useEffect(() => {
     load();
-  }, [load]);
+  }, [load, reloads]);
+
+  // Odlazak sa stranice ponistava zahtev u toku: zakasneli odgovor ne sme da menja adresu (`setSearchParams`).
+  useEffect(() => () => { requestId.current += 1; }, []);
 
   // Ukloni se samo kad je lokacija prestala da bude omiljena; promena broja se vidi odmah.
   const handleFavoriteChange = (locationId, body) => {
     if (!body.is_favorite) {
-      load(); // kartica nestaje, a naredne omiljene se pomeraju na ovu stranu
+      setReloads((n) => n + 1); // kartica nestaje, a naredne omiljene se pomeraju na ovu stranu
       return;
     }
     setData((current) => current && {

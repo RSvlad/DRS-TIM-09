@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
 import api from "../src/services/api";
 import FavoritesPage from "../src/pages/FavoritesPage";
 import { location } from "./fixtures";
@@ -92,5 +92,75 @@ describe("stranica omiljenih lokacija", () => {
     expect(await screen.findByText("Greska servera.")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Pokusaj ponovo" }));
     expect(await screen.findByText("Dunav kod Zemuna")).toBeTruthy();
+  });
+});
+
+describe("uklanjanje dok traje, pa promena strane ili odlazak", () => {
+  const deferred = () => {
+    let resolve;
+    const promise = new Promise((r) => { resolve = r; });
+    return { promise, resolve };
+  };
+  const listCalls = () => api.get.mock.calls.filter(([url]) => url === "/locations/favorites").length;
+  const settle = (fn) => act(async () => { fn(); await new Promise((r) => setTimeout(r, 20)); });
+
+  it("osvezava stranu na kojoj je korisnik, a ne onu sa koje je kliknuo", async () => {
+    const pending = deferred();
+    api.delete.mockReturnValue(pending.promise);
+    api.get.mockImplementation(async (url, config) => {
+      if (url === "/locations/7/favorite") return { data: { is_favorite: false, favorites_count: 1 } };
+      return config.params.page === 1
+        ? { data: { items: [first], total: 13, pages: 2 } }
+        : { data: { items: [second], total: 13, pages: 2 } };
+    });
+    const user = userEvent.setup();
+    renderAt();
+    await user.click(await screen.findByRole("button", { name: /Ukloni iz omiljenih/ }));
+    await user.click(screen.getByRole("button", { name: "Sledeca" }));
+    expect(await screen.findByText("Savsko jezero")).toBeTruthy();
+
+    await settle(() => pending.resolve({}));
+    expect(screen.getByText("Strana 2 od 2")).toBeTruthy();
+    expect(screen.getByText("Savsko jezero")).toBeTruthy();
+    expect(screen.queryByText("Dunav kod Zemuna")).toBeNull();
+    expect(lastListParams().page).toBe(2);
+  });
+
+  it("zakasneli odgovor posle odlaska sa stranice ne vraca korisnika na omiljene", async () => {
+    const pending = deferred();
+    api.delete.mockReturnValue(pending.promise);
+    let removed = false;
+    api.get.mockImplementation(async (url) => {
+      if (url === "/locations/7/favorite") {
+        removed = true;
+        return { data: { is_favorite: false, favorites_count: 1 } };
+      }
+      return removed
+        ? { data: { items: [], total: 12, pages: 1 } }
+        : { data: { items: [first], total: 13, pages: 2 } };
+    });
+    function GoTo() {
+      const navigate = useNavigate();
+      return <button type="button" onClick={() => navigate("/locations")}>Na lokacije</button>;
+    }
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={["/omiljene?page=2"]}>
+        <GoTo />
+        <Routes>
+          <Route path="/omiljene" element={<FavoritesPage />} />
+          <Route path="/locations" element={<p>lista</p>} />
+        </Routes>
+      </MemoryRouter>
+    );
+    await user.click(await screen.findByRole("button", { name: /Ukloni iz omiljenih/ }));
+    await user.click(screen.getByRole("button", { name: "Na lokacije" }));
+    expect(screen.getByText("lista")).toBeTruthy();
+    const before = listCalls();
+
+    await settle(() => pending.resolve({}));
+    expect(screen.getByText("lista")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Omiljene lokacije" })).toBeNull();
+    expect(listCalls()).toBe(before);
   });
 });
