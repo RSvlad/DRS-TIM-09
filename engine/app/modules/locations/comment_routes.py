@@ -3,6 +3,7 @@
 
     GET  /locations/<id>/comments   lista komentara, najnoviji prvo, sa paginacijom, javno
     POST /locations/<id>/comments   novi komentar, telo `{"title", "text"}`, samo prijavljen                -> 201
+    PUT  /locations/<id>/comments/<comment_id>/image   slika ulova, multipart polje "file", samo autor komentara
 
 Odgovor liste: `{items, page, per_page, total, pages}`, kao u listi lokacija.
 Novi komentar salje imejl autoru lokacije (ko, koja lokacija, tekst) preko reda za imejlove; autor koji komentarise
@@ -12,10 +13,12 @@ from __future__ import annotations
 
 from typing import Optional, Tuple
 
-from flask import current_app, jsonify
+from flask import current_app, jsonify, request
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import joinedload
+from sqlalchemy.orm.exc import StaleDataError
 
+from ...errors import ForbiddenError, NotFoundError
 from ...extensions import db
 from ...mail import send_email_async
 from ...models.comment import TEXT_MAX, TITLE_MAX, LocationComment
@@ -23,11 +26,13 @@ from ...models.location import Location
 from ...models.user import User
 from ...validation import DEFAULT_PER_PAGE, PAGINATION, String, validate_args, validate_request
 from ..auth.decorators import current_user, login_required
+from ..uploads import service as uploads
 from . import bp
 from .routes import _get_location
 from .serializers import serialize_comment
 
 COMMENT_SCHEMA = {"title": String(max_length=TITLE_MAX), "text": String(max_length=TEXT_MAX)}
+COMMENT_NOT_FOUND = "Komentar ne postoji."
 
 
 @bp.get("/<int:location_id>/comments")
@@ -97,3 +102,25 @@ def create_comment(location_id: int):
         # Preko reda u Redis-u, pa ne blokira zahtev; neposlat imejl ne obara komentar koji je vec sacuvan.
         send_email_async(*notice)
     return jsonify({"comment": serialize_comment(comment)}), 201
+
+
+@bp.put("/<int:location_id>/comments/<int:comment_id>/image")
+@login_required
+def set_comment_image(location_id: int, comment_id: int):
+    """Slika ulova uz komentar: multipart polje "file". Samo korisnik koji je ostavio komentar; nova slika menja staru."""
+    _get_location(location_id)
+    comment = LocationComment.query.filter_by(id=comment_id, location_id=location_id).first()
+    if comment is None:
+        raise NotFoundError(COMMENT_NOT_FOUND)
+    user = current_user()
+    if comment.user_id != user.id:
+        raise ForbiddenError("Samo autor komentara moze da mu doda sliku.")
+
+    try:
+        uploads.set_image(comment, request.files.get(uploads.FILE_FIELD), user)
+        db.session.commit()
+    except (StaleDataError, IntegrityError):
+        # Lokacija (pa i komentar) je obrisana dok se slika slala.
+        db.session.rollback()
+        raise NotFoundError(COMMENT_NOT_FOUND)
+    return jsonify({"comment": serialize_comment(comment)})
