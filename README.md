@@ -95,6 +95,11 @@ nije autor dobija 404; imejl, datum rodjenja i adresa se nikad ne vracaju. Lokac
 Pomocna funkcija `record_catch(location_id=None, user_id=None)` u `app/modules/catches/records.py` vraca najtezi ulov
 (za jednu lokaciju, jednog korisnika ili oba). Klijent: `/autori/<id>`, sa vezom sa kartice i stranice lokacije.
 
+Popularne lokacije i top autori (#24): javno, iz Redis kesa. `GET /locations/popular?by=rating|favorites&limit=10` vraca
+`{"items": [...], "by"}` (stavke kao u `GET /locations`), a `GET /authors/top?limit=10` vraca `{"items": [{"id", "first_name",
+"last_name", "image_url", "average_rating", "rating_count", "location_count"}]}`. `limit` je 1-20. Zaglavlje `X-Cache` kaze da
+li je odgovor iz kesa (`HIT`) ili iz baze (`MISS`). TTL i strategija invalidacije: [docs/redis-kes.md](docs/redis-kes.md).
+
 Imejl: `send_email_async(to, subject, body)` iz `app/mail` stavlja poruku u red u Redis-u, a salje je zaseban
 worker proces (`pipenv run flask --app wsgi mail-worker` u drugom terminalu; u Docker-u servis `mailer`).
 Bez `SMTP_HOST` poruke se samo ispisuju u log worker-a. Uputstvo i SMTP podesavanja: [docs/imejl.md](docs/imejl.md).

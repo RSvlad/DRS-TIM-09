@@ -31,6 +31,8 @@ from app.models import FishSpecies, Role, User  # noqa: E402
 from app.models.location import FISH_SPECIES  # noqa: E402
 from app.modules.auth import token_blocklist  # noqa: E402
 from app.modules.auth.tokens import issue_token  # noqa: E402
+from app.modules.locations import cache as list_cache  # noqa: E402
+from fakes import FakeRedis  # noqa: E402
 
 
 def _create_test_database(name: str = TEST_DB) -> None:
@@ -77,6 +79,14 @@ def app_ctx(app, monkeypatch):
         db.session.execute(text("TRUNCATE {} RESTART IDENTITY CASCADE".format(tables)))
         db.session.commit()
         db.session.remove()
+
+
+@pytest.fixture(autouse=True)
+def list_redis(monkeypatch):
+    """Redis za kes lista (#24) je u svakom testu prazan i u memoriji, pa rute ne traze pravi Redis."""
+    fake = FakeRedis()
+    monkeypatch.setattr(list_cache, "get_redis", lambda: fake)
+    return fake
 
 
 @pytest.fixture

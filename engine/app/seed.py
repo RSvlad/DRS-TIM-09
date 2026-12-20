@@ -16,6 +16,7 @@ from werkzeug.security import generate_password_hash
 
 from .extensions import db
 from .models import FishSpecies, Location, Role, User
+from .modules.locations.cache import invalidate_location_caches
 
 # Ista lozinka za sve test naloge; ispunjava pravila jacine iz validation.Password.
 TEST_PASSWORD = "Ribolov123"
@@ -102,4 +103,5 @@ def register_seed_command(app: Flask) -> None:
         for name, seeder in SEEDERS:
             created, skipped = seeder()
             click.echo("{}: napravljeno {}, vec postoji {}".format(name, created, skipped))
+        invalidate_location_caches()  # seed upisuje direktno u bazu, mimo ruta koje ponistavaju kes (#24)
         click.echo("Test nalozi: docs/test-nalozi.md (lozinka za sve: {})".format(TEST_PASSWORD))

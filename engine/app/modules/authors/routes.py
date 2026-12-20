@@ -1,9 +1,14 @@
-"""Javni profil autora (#25): osnovni podaci, broj lokacija, prosecna ocena i najveci ulov.
+"""Javni profil autora (#25) i top lista autora (#24).
+
+    GET /authors/<id>       osnovni podaci, broj lokacija, prosecna ocena i najveci ulov
+    GET /authors/top        najbolji autori po prosecnoj oceni, iz Redis kesa (vidi docs/redis-kes.md)
 
 Lista lokacija autora ne ide odavde: koristi se `GET /locations?author_id=<id>` (paginacija, prosek, omiljene).
-Sve se racuna uzivo, bez kesa (kes je zadatak #24).
+Profil se racuna uzivo, bez kesa.
 """
-from flask import jsonify
+from typing import List
+
+from flask import current_app, jsonify
 from sqlalchemy import func
 
 from ...errors import NotFoundError
@@ -11,10 +16,18 @@ from ...extensions import db
 from ...models.location import Location
 from ...models.rating import LocationRating
 from ...models.user import Role, User
+from ...reports.stats import top_author_rows
+from ...validation import QueryInteger, validate_args
 from ..catches.records import record_catch
 from ..catches.serializers import serialize_catch
+from ..locations.cache import cached_list
 from ..uploads.service import image_url
 from . import bp
+
+MAX_TOP_AUTHORS = 20  # toliko se kesira; `limit` samo sece kesiranu listu
+DEFAULT_TOP_AUTHORS = 10
+
+TOP_ARGS = {"limit": QueryInteger(required=False, min_value=1, max_value=MAX_TOP_AUTHORS)}
 
 
 def serialize_author_profile(author: User) -> dict:
@@ -39,6 +52,34 @@ def serialize_author_profile(author: User) -> dict:
         "rating_count": rating_count,
         "biggest_catch": serialize_catch(biggest) if biggest is not None else None,
     }
+
+
+def public_top_authors() -> List[dict]:
+    """Do MAX_TOP_AUTHORS najboljih autora iz baze. Samo javni podaci (bez imejla, za razliku od PDF izvestaja)."""
+    return [
+        {
+            "id": user.id,
+            "first_name": user.first_name,
+            "last_name": user.last_name,
+            "image_url": image_url(user.image_id),
+            "average_rating": round(float(average), 1),
+            "rating_count": rating_count,
+            "location_count": location_count,
+        }
+        for user, average, rating_count, location_count in top_author_rows(MAX_TOP_AUTHORS)
+    ]
+
+
+@bp.get("/top")
+def list_top_authors():
+    """Javno. Parametar `limit` (1-20, podrazumevano 10). Samo autori sa bar jednom ocenom; redosled: prosek svih
+    ocena njihovih lokacija, pa broj ocena. Odgovor: `{items: [...]}`; zaglavlje `X-Cache` je `HIT` ili `MISS`.
+    """
+    args = validate_args(TOP_ARGS)
+    items, hit = cached_list("authors:top", current_app.config["TOP_AUTHORS_CACHE_TTL_SECONDS"], public_top_authors)
+    response = jsonify({"items": items[:args.get("limit", DEFAULT_TOP_AUTHORS)]})
+    response.headers["X-Cache"] = "HIT" if hit else "MISS"
+    return response
 
 
 @bp.get("/<int:author_id>")

@@ -60,6 +60,7 @@ def set_rating(location_id: int):
     value = validate_request(RATING_SCHEMA)["value"]
 
     rating = _find_rating(location_id, user_id)
+    unchanged = rating is not None and rating.value == value
     if rating is not None:
         rating.value = value
     else:
@@ -76,7 +77,8 @@ def set_rating(location_id: int):
             if not changed:
                 raise NotFoundError("Lokacija ne postoji.")
     db.session.commit()
-    invalidate_location_caches()
+    if not unchanged:
+        invalidate_location_caches()
     return jsonify(_rating_body(location_id, user_id))
 
 
