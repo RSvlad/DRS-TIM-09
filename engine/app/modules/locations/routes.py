@@ -10,6 +10,7 @@
 
 Ocene lokacija (#21) su u `rating_routes.py`: /locations/<id>/rating.
 Komentari (#23) su u `comment_routes.py`: /locations/<id>/comments.
+Najpopularnije lokacije (#24, kes) su u `popular_routes.py`: /locations/popular.
 """
 from __future__ import annotations
 
