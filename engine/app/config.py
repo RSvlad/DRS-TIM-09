@@ -81,6 +81,12 @@ def load_config(env: Optional[Mapping[str, str]] = None) -> Dict[str, Any]:
         "WEATHER_CACHE_STALE_SECONDS", _int(env, "WEATHER_CACHE_STALE_SECONDS", 3 * 24 * 3600),
         weather_cache_ttl, 30 * 24 * 3600)
 
+    # Kes popularnih lokacija i top autora (#24): izmene ga odmah ponistavaju, a TTL je gornja granica starosti.
+    popular_locations_ttl = _in_range(
+        "POPULAR_LOCATIONS_CACHE_TTL_SECONDS", _int(env, "POPULAR_LOCATIONS_CACHE_TTL_SECONDS", 5 * 60), 10, 24 * 3600)
+    top_authors_ttl = _in_range(
+        "TOP_AUTHORS_CACHE_TTL_SECONDS", _int(env, "TOP_AUTHORS_CACHE_TTL_SECONDS", 10 * 60), 10, 24 * 3600)
+
     return {
         "SECRET_KEY": env["SECRET_KEY"],
         "JWT_SECRET_KEY": env["JWT_SECRET_KEY"],
@@ -115,4 +121,6 @@ def load_config(env: Optional[Mapping[str, str]] = None) -> Dict[str, Any]:
             "WEATHER_CB_RECOVERY_SECONDS", _int(env, "WEATHER_CB_RECOVERY_SECONDS", 60), 1, 24 * 3600),
         "WEATHER_CACHE_TTL_SECONDS": weather_cache_ttl,
         "WEATHER_CACHE_STALE_SECONDS": weather_cache_stale,
+        "POPULAR_LOCATIONS_CACHE_TTL_SECONDS": popular_locations_ttl,
+        "TOP_AUTHORS_CACHE_TTL_SECONDS": top_authors_ttl,
     }
