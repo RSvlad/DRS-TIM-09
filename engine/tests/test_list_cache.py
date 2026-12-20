@@ -1,4 +1,5 @@
 """Redis kes popularnih lokacija i top autora (#24): poredak, kes, TTL, invalidacija i nedostupan Redis."""
+import io
 import itertools
 
 import pytest
@@ -9,6 +10,7 @@ from app.models import FishSpecies, Location, LocationFavorite, LocationRating, 
 from app.modules.locations import cache
 from fakes import BrokenRedis
 
+PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 20
 _counter = itertools.count(1)
 RATING, FAVORITES, AUTHORS = "/locations/popular", "/locations/popular?by=favorites", "/authors/top"
 
@@ -230,12 +232,59 @@ def test_izmena_imena_autora_se_odmah_vidi(client, auth, author, fisher):
     assert client.get(RATING).get_json()["items"][0]["author"]["first_name"] == "Novo"
 
 
-def test_slika_autora_ponistava_kes_a_profil_ribolovca_ne(client, auth, author, fisher):
+def _upload(client, url, headers):
+    return client.put(url, data={"file": (io.BytesIO(PNG), "a.png")}, headers=headers)
+
+
+def test_slika_autora_se_odmah_vidi_u_top_listi(client, auth, author, fisher):
+    rate(make_location(author), fisher, 5)
     get(client, AUTHORS)
-    client.put("/users/me", json=_profile(fisher, first_name="Novo"), headers=auth(fisher))
-    assert get(client, AUTHORS)[1] == "HIT"
+    resp = _upload(client, "/users/me/image", auth(author))
+    assert resp.status_code == 200
+    image_url = client.get(AUTHORS).get_json()["items"][0]["image_url"]
+    assert image_url is not None and image_url == resp.get_json()["user"]["image_url"]
+
     assert client.delete("/users/me/image", headers=auth(author)).status_code == 200
-    assert get(client, AUTHORS)[1] == "MISS"
+    assert client.get(AUTHORS).get_json()["items"][0]["image_url"] is None
+
+
+def test_slika_lokacije_se_odmah_vidi_u_popularnim(client, auth, author, fisher):
+    location = make_location(author)
+    rate(location, fisher, 5)
+    get(client, RATING)
+    resp = _upload(client, "/locations/{}/image".format(location.id), auth(author))
+    assert resp.status_code == 200
+    image_url = client.get(RATING).get_json()["items"][0]["image_url"]
+    assert image_url is not None and image_url == resp.get_json()["location"]["image_url"]
+
+
+def test_seed_ponistava_kes(app, client):
+    get(client, RATING)
+    assert get(client, RATING)[1] == "HIT"
+    result = app.test_cli_runner().invoke(args=["seed"])
+    assert result.exit_code == 0, result.output
+    assert get(client, RATING)[1] == "MISS"
+
+
+def test_izmene_koje_ne_uticu_na_liste_ne_ponistavaju_kes(client, auth, author, fisher):
+    location = make_location(author)
+    rate(location, fisher, 4)
+    get(client, AUTHORS)
+    actions = [
+        ("ime ribolovca", lambda: client.put("/users/me", json=_profile(fisher, first_name="Novo"), headers=auth(fisher))),
+        ("adresa autora", lambda: client.put("/users/me", json=_profile(author, street="Nova"), headers=auth(author))),
+        ("brisanje slike koje nema", lambda: client.delete("/users/me/image", headers=auth(author))),
+        ("ista ocena", lambda: client.put(
+            "/locations/{}/rating".format(location.id), json={"value": 4}, headers=auth(fisher))),
+    ]
+    for name, action in actions:
+        assert action().status_code == 200, name
+        assert get(client, AUTHORS)[1] == "HIT", name
+
+
+def test_x_cache_je_vidljiv_javascriptu_klijenta(app, client):
+    resp = client.get(RATING, headers={"Origin": app.config["CLIENT_URL"]})
+    assert "X-Cache" in resp.headers["Access-Control-Expose-Headers"]
 
 
 def test_izmena_tokom_racunanja_ne_ostavlja_staru_listu(list_redis):
