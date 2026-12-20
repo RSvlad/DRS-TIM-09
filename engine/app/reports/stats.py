@@ -40,15 +40,9 @@ def location_count() -> int:
     return db.session.query(func.count(Location.id)).scalar()
 
 
-def top_authors(limit: int = TOP_AUTHORS_LIMIT) -> List[dict]:
-    """Najbolji autori po prosecnoj oceni svojih lokacija, najbolji prvi.
-
-    Svaki element: `{"id", "first_name", "last_name", "email", "average_rating" (float, 1-5),
-    "rating_count", "location_count"}`. Ulaze samo autori koji imaju bar jednu ocenjenu lokaciju; pri istoj
-    prosecnoj oceni prednost ima autor sa vise ocena, pa autor sa manjim id-jem. Prosek je prosek svih ocena svih
-    lokacija autora (ne prosek proseka lokacija), a `location_count` je broj svih njegovih lokacija, i neocenjenih.
-    Prazna lista znaci da jos nema ocena. Ako #24 uvede kes top liste autora, ovde moze da se koristi isti upit.
-    """
+def top_author_rows(limit: int) -> list:
+    """Redovi `(User, prosek, broj ocena, broj lokacija)` najboljih autora. Isti upit koriste PDF izvestaj
+    (`top_authors`, uvek iz baze) i javna top lista `GET /authors/top` (kroz kes, #24)."""
     average = func.avg(LocationRating.value)
     rating_count = func.count(LocationRating.id)
     # Broj svih lokacija po autoru, posebnim upitom: spajanje sa ocenama bi brojalo samo ocenjene lokacije.
@@ -57,7 +51,7 @@ def top_authors(limit: int = TOP_AUTHORS_LIMIT) -> List[dict]:
         .group_by(Location.author_id)
         .subquery()
     )
-    rows = (
+    return (
         db.session.query(User, average, rating_count, locations_per_author.c.location_count)
         .join(Location, Location.author_id == User.id)
         .join(LocationRating, LocationRating.location_id == Location.id)
@@ -65,13 +59,25 @@ def top_authors(limit: int = TOP_AUTHORS_LIMIT) -> List[dict]:
         .group_by(User.id, locations_per_author.c.location_count)
         .order_by(average.desc(), rating_count.desc(), User.id)
         .limit(limit)
+        .all()
     )
+
+
+def top_authors(limit: int = TOP_AUTHORS_LIMIT) -> List[dict]:
+    """Najbolji autori po prosecnoj oceni svojih lokacija, najbolji prvi.
+
+    Svaki element: `{"id", "first_name", "last_name", "email", "average_rating" (float, 1-5),
+    "rating_count", "location_count"}`. Ulaze samo autori koji imaju bar jednu ocenjenu lokaciju; pri istoj
+    prosecnoj oceni prednost ima autor sa vise ocena, pa autor sa manjim id-jem. Prosek je prosek svih ocena svih
+    lokacija autora (ne prosek proseka lokacija), a `location_count` je broj svih njegovih lokacija, i neocenjenih.
+    Prazna lista znaci da jos nema ocena.
+    """
     return [
         {
             "id": user.id, "first_name": user.first_name, "last_name": user.last_name, "email": user.email,
             "average_rating": round(float(avg), 2), "rating_count": count, "location_count": locations,
         }
-        for user, avg, count, locations in rows
+        for user, avg, count, locations in top_author_rows(limit)
     ]
 
 
