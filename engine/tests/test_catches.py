@@ -6,7 +6,9 @@ import pytest
 from sqlalchemy import event
 
 from app.extensions import db
-from app.models import Catch, FishSpecies, Image, Location, Role
+from app.models import Catch, FishSpecies, Image, Location, LocationFollow, Role
+from app import realtime
+from app.modules.auth.tokens import issue_token
 from app.modules.catches import routes as catch_routes
 from app.reports.stats import catch_count, most_caught_species
 
@@ -103,6 +105,69 @@ def test_ribolovac_i_autor_mogu_da_zabeleze_ulov(client, auth, fisherman, author
         response = client.post("/catches", json=payload(location), headers=auth(user))
         assert response.status_code == 201
         assert response.get_json()["catch"]["location"]["id"] == location.id
+
+
+def test_novi_ulov_obavestava_samo_druge_pratioce_te_lokacije(
+    client, auth, make_user, fisherman, location, monkeypatch,
+):
+    follower, second_follower, unrelated = make_user(), make_user(), make_user()
+    other_location = Location(
+        author_id=location.author_id, name="Sava", latitude=44.7, longitude=20.3, water_type="reka",
+        season="leto", time_of_day="dan", trip_duration_hours=3, difficulty="pocetnik",
+        recommended_anglers=1, equipment="Stap", technique="Sa dna",
+    )
+    db.session.add(other_location)
+    db.session.flush()
+    db.session.add_all([
+        LocationFollow(user_id=fisherman.id, location_id=location.id),
+        LocationFollow(user_id=follower.id, location_id=location.id),
+        LocationFollow(user_id=second_follower.id, location_id=location.id),
+        LocationFollow(user_id=unrelated.id, location_id=other_location.id),
+    ])
+    db.session.commit()
+    sent = []
+
+    def capture(user_id, event_name, data):
+        # Dogadjaj stize tek kada je ulov vec sacuvan.
+        assert db.session.get(Catch, data["catch_id"]) is not None
+        sent.append((user_id, event_name, data))
+
+    monkeypatch.setattr(realtime, "emit_to_user", capture)
+    response = client.post("/catches", json=payload(location), headers=auth(fisherman))
+    assert response.status_code == 201
+    assert {entry[0] for entry in sent} == {follower.id, second_follower.id}
+    assert all(entry[1] == "catch_created" for entry in sent)
+    data = sent[0][2]
+    assert data["catch_id"] == response.get_json()["catch"]["id"]
+    assert data["user"]["id"] == fisherman.id
+    assert data["species"]["name"] == "som"
+    assert data["location"] == {"id": location.id, "name": location.name}
+
+
+def test_neispravan_ulov_ne_salje_obavestenje(client, auth, fisherman, location, monkeypatch):
+    sent = []
+    monkeypatch.setattr(realtime, "emit_to_user", lambda *args: sent.append(args))
+    response = client.post("/catches", json=payload(location, weight_kg=0), headers=auth(fisherman))
+    assert response.status_code == 422
+    assert sent == []
+
+
+def test_pratilac_prima_dogadjaj_preko_socketio(app, client, auth, make_user, fisherman, location, monkeypatch):
+    follower = make_user()
+    db.session.add(LocationFollow(user_id=follower.id, location_id=location.id))
+    db.session.commit()
+    monkeypatch.setattr(realtime, "_start_reaper", lambda: None)
+    socket_client = realtime.socketio.test_client(app, auth={"token": issue_token(follower)})
+    try:
+        assert socket_client.is_connected()
+        socket_client.get_received()  # prazni pocetne dogadjaje
+        response = client.post("/catches", json=payload(location), headers=auth(fisherman))
+        assert response.status_code == 201
+        events = [event for event in socket_client.get_received() if event["name"] == "catch_created"]
+        assert len(events) == 1
+        assert events[0]["args"][0]["catch_id"] == response.get_json()["catch"]["id"]
+    finally:
+        socket_client.disconnect()
 
 
 def test_lista_prikazuje_samo_ulove_prijavljenog_korisnika(client, auth, fisherman, make_user, location):
