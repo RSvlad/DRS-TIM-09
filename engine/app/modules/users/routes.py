@@ -5,10 +5,11 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from ...errors import ConflictError, ValidationError
 from ...extensions import db
-from ...models.user import EMAIL_TAKEN, GENDERS, MAX_AGE_YEARS, User
+from ...models.user import EMAIL_TAKEN, GENDERS, MAX_AGE_YEARS, Role, User
 from ...validation import Choice, Date, Email, Password, String, validate_request
 from ..auth import login_attempts
 from ..auth.decorators import current_user, login_required
+from ..locations.cache import invalidate_location_caches
 from ..uploads import service as uploads
 from . import bp
 from .serializers import profile
@@ -47,6 +48,12 @@ def _check_current_password(user: User, password: str) -> None:
     login_attempts.reset(user.email)
 
 
+def _invalidate_author_caches(user: User) -> None:
+    """Ime i slika autora su u kesiranim listama (popularne lokacije, top autori), pa njihova izmena ponistava kes."""
+    if user.role == Role.AUTOR:
+        invalidate_location_caches()
+
+
 @bp.get("/me")
 @login_required
 def get_me():
@@ -82,6 +89,7 @@ def update_me():
         # Istovremena promena na isti imejl: unikatnost garantuje baza.
         db.session.rollback()
         raise ConflictError(EMAIL_TAKEN, code="email_taken", details={"email": EMAIL_TAKEN})
+    _invalidate_author_caches(user)
 
     return jsonify({"user": profile(user)})
 
@@ -93,6 +101,7 @@ def set_my_image():
     user = current_user()
     uploads.set_image(user, request.files.get(uploads.FILE_FIELD), user)
     db.session.commit()
+    _invalidate_author_caches(user)
     return jsonify({"user": profile(user)})
 
 
@@ -106,4 +115,5 @@ def delete_my_image():
     db.session.flush()
     uploads.delete_image(old_id)
     db.session.commit()
+    _invalidate_author_caches(user)
     return jsonify({"user": profile(user)})
