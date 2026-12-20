@@ -81,6 +81,7 @@ def update_me():
         if taken:
             raise ConflictError(EMAIL_TAKEN, code="email_taken", details={"email": EMAIL_TAKEN})
 
+    old_name = (user.first_name, user.last_name)
     for name, value in data.items():
         setattr(user, name, value)
     try:
@@ -89,7 +90,8 @@ def update_me():
         # Istovremena promena na isti imejl: unikatnost garantuje baza.
         db.session.rollback()
         raise ConflictError(EMAIL_TAKEN, code="email_taken", details={"email": EMAIL_TAKEN})
-    _invalidate_author_caches(user)
+    if (user.first_name, user.last_name) != old_name:  # ostala polja nisu u kesiranim listama
+        _invalidate_author_caches(user)
 
     return jsonify({"user": profile(user)})
 
@@ -115,5 +117,6 @@ def delete_my_image():
     db.session.flush()
     uploads.delete_image(old_id)
     db.session.commit()
-    _invalidate_author_caches(user)
+    if old_id is not None:
+        _invalidate_author_caches(user)
     return jsonify({"user": profile(user)})
