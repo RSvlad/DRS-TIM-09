@@ -141,7 +141,7 @@ export default function LocationDetailPage() {
         <div>
           <h1>{location.name}</h1>
           <p className="profile-meta">
-            Autor: {location.author.first_name} {location.author.last_name} · Dodato {formatDate(location.created_at)}
+            Autor: <Link to={`/autori/${location.author.id}`}>{location.author.first_name} {location.author.last_name}</Link> · Dodato {formatDate(location.created_at)}
           </p>
           <p className="location-card-rating">
             <RatingSummary average={location.average_rating} count={location.rating_count} />
