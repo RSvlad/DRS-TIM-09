@@ -34,10 +34,10 @@ brisanje lokacije menja sve tri).
 | Dogadjaj                                        | Gde se zove                            |
 |-------------------------------------------------|----------------------------------------|
 | dodavanje, izmena, brisanje i slika lokacije    | `locations/routes.py`                  |
-| nova, izmenjena i obrisana ocena                | `locations/rating_routes.py`           |
+| nova, izmenjena (druga vrednost) i obrisana ocena | `locations/rating_routes.py`           |
 | dodavanje u omiljene i uklanjanje               | `locations/favorite_routes.py`         |
 | brisanje naloga (kaskadno nestaju lokacije, ocene i omiljene) | `admin/routes.py`        |
-| izmena profila ili slike autora (ime i slika su u listama)    | `users/routes.py`        |
+| izmena imena ili slike autora (ostala polja profila nisu u listama) | `users/routes.py`        |
 | `flask seed`                                    | `app/seed.py`                          |
 
 ### Zasto verzija, a ne `DEL` kljuceva
@@ -52,7 +52,19 @@ ponovila neka ranija vrednost i "ozivela" staru listu.
 Liste se racunaju iz baze (`MISS`), a problem se upisuje u log. Ni izmena podataka ne pada zbog invalidacije; ako je
 Redis pao bas tada, stara lista moze da se vidi najduze do isteka njenog TTL-a.
 
-PDF izvestaj administratora ne koristi kes: top pet autora uvek racuna iz baze (isti upit, `reports/stats.py`).
+Koliko tada traje zahtev zavisi od toga kako je Redis nedostupan (izmereno, po zahtevu za listu):
+
+- ugasen Redis kontejner: oko 4 s. Toliko Docker-ov DNS trazi ime `redis` koje vise ne postoji; `socket_connect_timeout`
+  iz `redis_client.py` ne ogranicava pretragu imena, samo povezivanje;
+- adresa koja ne odgovara (npr. ugasen drugi racunar): oko 2 s, sto je `socket_connect_timeout=2`.
+
+Ceka se samo jednom: ako citanje kesa ne uspe, upis se ne pokusava.
+
+## Razlika u odnosu na PDF izvestaj
+
+PDF izvestaj administratora ne koristi kes: top pet autora uvek racuna iz baze (isti upit, `reports/stats.py`). Prosek
+u PDF-u je na **2** decimale, a u `GET /authors/top` na **1**, kao na profilu autora i kod ocena lokacija (npr. 4.67 i
+4.7). Poredak je isti, jer se sortira po nezaokruzenom proseku.
 
 ## Demonstracija
 
