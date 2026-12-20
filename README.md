@@ -87,6 +87,14 @@ svoje zapise. Vrsta i lokacija moraju postojati; tezina i duzina su pozitivne vr
 buducnosti po lokalnom vremenu (backend tolerise jedan dan razlike zbog UTC offseta). Opcionu sliku dodati/ukloniti preko `PUT`/`DELETE /catches/<id>/image` (multipart polje `file`).
 Klijent: `/ulovi`. Administratorski PDF izvestaj prikazuje najcescu vrstu i ukupan broj ulova.
 
+Profil autora (#25, `app/modules/authors`): javno, bez prijave, `GET /authors/<id>` vraca `{"author": {"id", "first_name",
+"last_name", "image_url", "joined_at", "location_count", "average_rating", "rating_count", "biggest_catch"}}`. Prosek je
+prosek svih ocena svih autorovih lokacija na jednu decimalu (`null` dok nema ocena), a `biggest_catch` je najtezi ulov koji je
+autor licno zabelezio (kao `GET /catches`; `null` bez ulova; pri jednakoj tezini raniji datum). Korisnik koji ne postoji ili
+nije autor dobija 404; imejl, datum rodjenja i adresa se nikad ne vracaju. Lokacije autora daje `GET /locations?author_id=<id>`.
+Pomocna funkcija `record_catch(location_id=None, user_id=None)` u `app/modules/catches/records.py` vraca najtezi ulov
+(za jednu lokaciju, jednog korisnika ili oba). Klijent: `/autori/<id>`, sa vezom sa kartice i stranice lokacije.
+
 Imejl: `send_email_async(to, subject, body)` iz `app/mail` stavlja poruku u red u Redis-u, a salje je zaseban
 worker proces (`pipenv run flask --app wsgi mail-worker` u drugom terminalu; u Docker-u servis `mailer`).
 Bez `SMTP_HOST` poruke se samo ispisuju u log worker-a. Uputstvo i SMTP podesavanja: [docs/imejl.md](docs/imejl.md).
