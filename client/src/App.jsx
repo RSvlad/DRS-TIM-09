@@ -16,11 +16,18 @@ import LocationDetailPage from "./pages/LocationDetailPage";
 import LocationFormPage from "./pages/LocationFormPage";
 import CatchLogPage from "./pages/CatchLogPage";
 import FavoritesPage from "./pages/FavoritesPage";
+import AuthorProfilePage from "./pages/AuthorProfilePage";
 
 // `key` po lokaciji: prelaz izmena <-> nova lokacija ne prenosi stanje forme.
 function LocationForm() {
   const { id } = useParams();
   return <LocationFormPage key={id ?? "new"} />;
+}
+
+// key po autoru: prelaz sa profila na profil drugog autora ne prenosi stanje stranice.
+function AuthorProfile() {
+  const { id } = useParams();
+  return <AuthorProfilePage key={id} />;
 }
 
 // Novu stranicu dodati ovde. Placeholder-e zamenjuju zadaci navedeni u svakom redu.
@@ -34,6 +41,7 @@ export default function App() {
 
         <Route path="/locations" element={<LocationsPage />} />
         <Route path="/locations/:id" element={<LocationDetailPage />} />
+        <Route path="/autori/:id" element={<AuthorProfile />} />
 
         {/* Samo autor */}
         <Route element={<ProtectedRoute roles={[ROLES.AUTOR]} />}>
