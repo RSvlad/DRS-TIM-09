@@ -38,7 +38,7 @@ export default function LocationCard({ location, isFavorite = false, onFavoriteC
         </p>
         <p className="location-card-species">{speciesNames(species)}</p>
         <LocationTags location={location} />
-        <p className="field-hint">Autor: {author.first_name} {author.last_name}</p>
+        <p className="field-hint">Autor: <Link to={`/autori/${author.id}`}>{author.first_name} {author.last_name}</Link></p>
       </div>
     </article>
   );

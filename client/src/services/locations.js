@@ -41,3 +41,23 @@ export function ratingCountLabel(count) {
   const few = last >= 2 && last <= 4 && (lastTwo < 12 || lastTwo > 14);
   return `${count} ${few ? "ocene" : "ocena"}`;
 }
+
+/** Datum i vreme iz API-ja ("2026-12-01T10:00:00") kao datum: 1. 12. 2026. */
+export function formatDate(iso) {
+  return iso ? new Date(iso).toLocaleDateString("sr-Latn-RS") : "";
+}
+
+/** Datum bez vremena ("2026-06-01"), bez pomeranja zbog vremenske zone. */
+export function formatDay(day) {
+  return day ? new Date(`${day}T00:00:00Z`).toLocaleDateString("sr-Latn-RS", { timeZone: "UTC" }) : "";
+}
+
+/** Tezina sa zarezom: 7.25 -> "7,25 kg". */
+export function formatWeight(kg) {
+  return `${String(kg).replace(".", ",")} kg`;
+}
+
+/** Duzina sa zarezom: 72.5 -> "72,5 cm". */
+export function formatLength(cm) {
+  return `${String(cm).replace(".", ",")} cm`;
+}
