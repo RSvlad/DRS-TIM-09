@@ -47,6 +47,8 @@ def _popular_ids(by: str) -> List[int]:
 def popular_locations(by: str) -> List[dict]:
     """Do MAX_ITEMS najpopularnijih lokacija iz baze, najpopularnija prva."""
     ids = _popular_ids(by)
+    if not ids:
+        return []
     locations = {
         location.id: location for location in
         Location.query.filter(Location.id.in_(ids)).options(joinedload(Location.author), selectinload(Location.species))
