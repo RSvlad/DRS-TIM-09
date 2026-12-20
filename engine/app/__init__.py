@@ -25,8 +25,8 @@ def create_app() -> Flask:
     jwt.init_app(app)
     init_redis(app)
 
-    # CORS samo za origin klijenta.
-    CORS(app, origins=[app.config["CLIENT_URL"]])
+    # CORS samo za origin klijenta. X-Cache (kes lista, #24) mora da se navede da bi ga JavaScript klijenta video.
+    CORS(app, origins=[app.config["CLIENT_URL"]], expose_headers=["X-Cache"])
     # WebSocket (Socket.IO) na istom portu kao REST; vidi app/realtime.py.
     init_realtime(app)
 
