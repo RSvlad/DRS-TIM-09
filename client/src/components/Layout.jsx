@@ -1,6 +1,7 @@
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import { useTheme } from "../hooks/useTheme";
+import CatchNotifications from "./CatchNotifications";
 import { ROLES, assetUrl } from "../services/config";
 
 export default function Layout() {
@@ -15,6 +16,7 @@ export default function Layout() {
 
   return (
     <>
+      {isAuthenticated && <CatchNotifications />}
       <header className="header">
         <Link to="/" className="brand">Ribolov</Link>
         <nav className="nav" aria-label="Glavna navigacija">

@@ -80,6 +80,10 @@ Konekcija se zatvara kada token istekne, posle odjave i posle brisanja naloga. A
 Slanje iz novih modula (npr. obavestenja o ulovu, #30): `realtime.emit_to_user(user_id, dogadjaj, podaci)` ili
 `realtime.emit_to_admins(...)`, posle `db.session.commit()`; u klijentu `useSocketEvent(dogadjaj, handler)`.
 
+Novi ulov (#30) salje `catch_created` pratiocima njegove lokacije preko njihovih `user:<id>` soba.
+Korisnik koji je uneo ulov ne dobija obavestenje. Dogadjaj sadrzi `catch_id`, `user`, `species` i `location`.
+Klijent prikazuje toast na bilo kojoj stranici dok je korisnik prijavljen. Obavestenja se ne cuvaju za kasniju isporuku.
+
 Dnevnik ulova (#27, `app/modules/catches`): ribolovac i autor mogu da dodaju ulov bilo kojoj postojecoj lokaciji
 (`POST /catches` sa `species_id`, `location_id`, `weight_kg`, `length_cm`, `caught_at` u formatu `GGGG-MM-DD`),
 vide paginiranu listu svojih ulova (`GET /catches?page=1&per_page=20`), menjaju (`PUT /catches/<id>`) i brisu (`DELETE /catches/<id>`) samo

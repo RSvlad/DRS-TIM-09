@@ -13,6 +13,7 @@ from ...validation import DEFAULT_PER_PAGE, PAGINATION, Date, Float, Integer, va
 from ..auth.decorators import current_user, login_required, role_required
 from ..uploads import service as uploads
 from . import bp
+from .notifications import catch_notification, send_catch_notification
 from .serializers import serialize_catch
 
 
@@ -94,7 +95,10 @@ def create_catch():
     catch = Catch(user_id=current_user().id)
     _apply(catch, data)
     db.session.add(catch)
+    db.session.flush()
+    recipients, notification = catch_notification(catch)
     db.session.commit()
+    send_catch_notification(recipients, notification)
     return jsonify({"catch": serialize_catch(catch)}), 201
 
 
