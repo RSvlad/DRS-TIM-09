@@ -3,6 +3,7 @@ import api from "../../services/api";
 import { formatDay } from "../../services/locations";
 
 const POLL_MS = 2000;
+const MAX_POLL_ATTEMPTS = 15;
 const DIRECTIONS = ["severa", "severoistoka", "istoka", "jugoistoka", "juga", "jugozapada", "zapada", "severozapada"];
 
 function windDirection(degrees) {
@@ -34,6 +35,8 @@ export default function WeatherForecast({ locationId }) {
   useEffect(() => {
     let cancelled = false;
     let timer;
+    let pollAttempts = 0;
+    let hasForecast = false;
     setData(null);
     setError(null);
 
@@ -42,12 +45,29 @@ export default function WeatherForecast({ locationId }) {
         const response = await api.get(`/locations/${locationId}/forecast`);
         if (cancelled) return;
         setData(response.data);
-        if (response.data.available && ["queued", "running"].includes(response.data.score_status)) {
-          timer = window.setTimeout(load, POLL_MS);
+        setError(null);
+        hasForecast = response.data.available;
+        if (hasForecast && ["queued", "running"].includes(response.data.score_status)) {
+          schedulePoll();
         }
       } catch (err) {
-        if (!cancelled) setError(err.message || "Prognoza trenutno nije dostupna.");
+        if (cancelled) return;
+        if (hasForecast) schedulePoll();
+        else setError(err.message || "Prognoza trenutno nije dostupna.");
       }
+    };
+    const schedulePoll = () => {
+      if (cancelled) return;
+      if (pollAttempts >= MAX_POLL_ATTEMPTS) {
+        setData((current) => current ? {
+          ...current,
+          score_status: "unavailable",
+          score_message: "Ocena ribolova trenutno nije dostupna.",
+        } : current);
+        return;
+      }
+      pollAttempts += 1;
+      timer = window.setTimeout(load, POLL_MS);
     };
     load();
     return () => {
@@ -58,7 +78,10 @@ export default function WeatherForecast({ locationId }) {
 
   const retry = () => setAttempt((value) => value + 1);
   const forecast = data?.forecast;
-  const today = forecast?.daily?.[0];
+  const forecastDays = forecast?.daily || [];
+  const todayDate = forecast?.timezone ? dateInTimezone(forecast.timezone) : new Date().toISOString().slice(0, 10);
+  const today = forecastDays.find((day) => day.date === todayDate);
+  const visibleDays = forecastDays.filter((day) => day.date >= todayDate);
   const todayScore = data?.scores?.find((item) => item.date === today?.date);
 
   return (
@@ -94,7 +117,8 @@ export default function WeatherForecast({ locationId }) {
 
           <h3>Prognoza po danima</h3>
           <div className="weather-days">
-            {forecast.daily.map((day) => {
+            {visibleDays.length === 0 && <p role="status">Prognoza za naredne dane nije dostupna.</p>}
+            {visibleDays.map((day) => {
               const score = data.scores?.find((item) => item.date === day.date);
               return (
                 <article className="weather-day" key={day.date}>
@@ -102,7 +126,9 @@ export default function WeatherForecast({ locationId }) {
                   <p>Temperatura: {metric(day.temperature_min, forecast.units.temperature)} do {metric(day.temperature_max, forecast.units.temperature)}</p>
                   <p>Vetar: {metric(day.wind_speed_max, forecast.units.wind_speed)}, {windDirection(day.wind_direction)}</p>
                   <p>Pritisak: {metric(day.pressure, forecast.units.pressure)}</p>
-                  <ScoreSummary item={score} />
+                  {score ? <ScoreSummary item={score} /> : ["queued", "running"].includes(data.score_status)
+                    ? <p>Ocena se izracunava...</p>
+                    : <ScoreSummary item={null} />}
                 </article>
               );
             })}
@@ -116,4 +142,19 @@ export default function WeatherForecast({ locationId }) {
       )}
     </section>
   );
+}
+
+function dateInTimezone(timeZone) {
+  try {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(new Date());
+    const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+    return `${values.year}-${values.month}-${values.day}`;
+  } catch {
+    return new Date().toISOString().slice(0, 10);
+  }
 }

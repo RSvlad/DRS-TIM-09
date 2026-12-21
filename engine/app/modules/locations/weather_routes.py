@@ -5,7 +5,7 @@ from ...errors import ApiError, NotFoundError
 from ...extensions import db
 from ...fishing_score import enqueue_scores
 from ...models.location import Location
-from ...weather import get_location_forecast
+from ...weather import get_forecast
 from . import bp
 
 
@@ -16,7 +16,11 @@ def location_forecast(location_id: int):
     if location is None:
         raise NotFoundError("Lokacija ne postoji.")
 
-    result = get_location_forecast(location)
+    latitude = location.latitude
+    longitude = location.longitude
+    # Release the connection before the potentially slow external weather request.
+    db.session.close()
+    result = get_forecast(latitude, longitude)
     response = {
         "available": result["available"],
         "stale": result["stale"],
