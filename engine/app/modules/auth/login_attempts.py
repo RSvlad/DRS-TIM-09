@@ -51,6 +51,15 @@ def blocked_minutes(email: str) -> int:
     return max(1, math.ceil(max(seconds, 0) / 60))
 
 
+def blocked_error(email: str) -> ApiError:
+    """Greska 429 sa preostalim vremenom blokade; koriste je prijava i promena lozinke."""
+    return ApiError(
+        "Previse neuspesnih pokusaja prijave. Prijava je blokirana jos {} min.".format(blocked_minutes(email)),
+        code="login_blocked",
+        status_code=429,
+    )
+
+
 def start_attempt(email: str) -> int:
     """Atomarno rezervise pokusaj prijave pre provere lozinke i vraca njegov redni broj.
 

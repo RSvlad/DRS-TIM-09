@@ -1,9 +1,12 @@
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
-import { ROLES } from "../services/config";
+import { useTheme } from "../hooks/useTheme";
+import CatchNotifications from "./CatchNotifications";
+import { ROLES, assetUrl } from "../services/config";
 
 export default function Layout() {
   const { user, role, isAuthenticated, logout } = useAuth();
+  const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
 
   const handleLogout = async () => {
@@ -13,17 +16,33 @@ export default function Layout() {
 
   return (
     <>
+      {isAuthenticated && <CatchNotifications />}
       <header className="header">
         <Link to="/" className="brand">Ribolov</Link>
         <nav className="nav" aria-label="Glavna navigacija">
           <NavLink to="/" end>Pocetna</NavLink>
+          <NavLink to="/locations">Lokacije</NavLink>
+          {(role === ROLES.RIBOLOVAC || role === ROLES.AUTOR) && <NavLink to="/ulovi">Moji ulovi</NavLink>}
+          {isAuthenticated && <NavLink to="/omiljene">Omiljene</NavLink>}
           {isAuthenticated && <NavLink to="/profil">Profil</NavLink>}
-          {role === ROLES.ADMINISTRATOR && <NavLink to="/admin">Administracija</NavLink>}
+          {role === ROLES.ADMINISTRATOR && <NavLink to="/admin" end>Administracija</NavLink>}
+          {role === ROLES.ADMINISTRATOR && <NavLink to="/admin/zahtevi">Zahtevi</NavLink>}
+          {role === ROLES.ADMINISTRATOR && <NavLink to="/admin/pregled">Pregled</NavLink>}
         </nav>
         <div className="session">
+          <button
+            type="button"
+            className="theme-toggle"
+            onClick={toggleTheme}
+          >
+            {theme === "dark" ? "Svetli rezim" : "Tamni rezim"}
+          </button>
           {isAuthenticated ? (
             <>
-              <span className="session-name">{user.first_name} {user.last_name}</span>
+              <Link to="/profil" className="session-user">
+                {user.image_url && <img className="avatar" src={assetUrl(user.image_url)} alt="" />}
+                <span className="session-name">{user.first_name} {user.last_name}</span>
+              </Link>
               <button type="button" onClick={handleLogout}>Odjava</button>
             </>
           ) : (
