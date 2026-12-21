@@ -10,17 +10,39 @@ Ogranicenja su proverena 12.12.2026. i menjaju se, pa ih pred deployment proveri
 | client | [Vercel](https://vercel.com/docs/plans/hobby) | Hobby plan samo za licne, nekomercijalne projekte; 100 GB saobracaja mesecno |
 | slike | [Cloudinary](https://cloudinary.com/pricing) | 25 kredita mesecno (1 kredit = 1 GB prostora ili saobracaja, ili 1000 transformacija) |
 
+## Kako se deploy sinhronizuje sa main granom
+
+Svaki merge PR-a u `main` sam pokrece novi deploy. Druge grane se ne deploy-uju.
+
+- Render cita `render.yaml` (engine i Redis): `branch: main`, `autoDeployTrigger: commit`.
+- Vercel cita `client/vercel.json`: deploy samo za `main`, i sve putanje vode na `index.html`.
+- Migracije baze se izvrsavaju pri svakom startu engine-a.
+
+## Prvo podesavanje (jednom)
+
+Konfiguracija mora vec biti na `main` grani.
+
+1. **Neon**: napraviti projekat u regiji Frankfurt i zapisati host, ime baze, korisnika i lozinku.
+2. **Imejl (opciono)**: servis koji prima na portu 2525 (npr. Brevo). Bez njega se imejlovi samo ispisuju u log.
+3. **Render**: New > Blueprint, izabrati repozitorijum i granu `main`. Uneti vrednosti koje trazi
+   (`DB_*`; `SMTP_*` i `MAIL_FROM` ostaviti prazno ako se imejlovi ne salju). Za `CLIENT_URL` za sada uneti `http://localhost:5173`.
+4. **Vercel**: Add New > Project, isti repozitorijum, Root Directory `client`. Dodati `VITE_API_URL` sa adresom
+   engine-a sa Render-a (bez `/` na kraju). U Settings > Environments proveriti da je Production Branch `main`.
+5. **Render**: postaviti `CLIENT_URL` na adresu klijenta sa Vercel-a (bez `/` na kraju).
+6. Administrator i test podaci (`flask seed`, vidi `docs/test-nalozi.md`): Render Shell nije dostupan na
+   besplatnom planu, pa komandu pokrenuti lokalno sa `DB_*` vrednostima Neon baze. Test nalozi imaju lozinke
+   koje su javne u repozitorijumu, pa ih na javnoj bazi ne ostavljati.
+
 ## Engine
 
-Docker slika `docker/engine.Dockerfile` pokrece migracije pa gunicorn sa gevent worker-om (`engine/gunicorn.conf.py`).
-Port se uzima iz `PORT`, pa iz `ENGINE_PORT`. Healthcheck u `docker-compose.yml` cita samo `ENGINE_PORT`, pa `PORT`
-ne treba zadavati u compose-u. `CLIENT_URL` mora biti tacna adresa klijenta (CORS i WebSocket
-prihvataju samo nju). Tajne (`SECRET_KEY`, `JWT_SECRET_KEY`, `DB_PASSWORD`, `REDIS_PASSWORD`) zadaju se kao
-environment promenljive na servisu.
+`render.yaml` gradi `docker/engine.Dockerfile` i pokrece `engine/start-render.sh`: migracije, tri worker procesa
+(mail, report, ocena ribolova) i gunicorn sa gevent worker-om, sve u jednom besplatnom web servisu.
+Tajne se unose u Render dashboard, a `SECRET_KEY` i `JWT_SECRET_KEY` Render sam generise.
 
-## Sta jos nedostaje za ovakav deployment
+## Ogranicenja
 
-- Mail i report worker ne mogu na besplatan Render: treba placeni worker ili drugi host.
-- Redis klijent nema TLS podesavanje, a Upstash ga zahteva.
-- Klijentu na Vercel-u treba rewrite svih putanja na `index.html`.
-- Slike se cuvaju u bazi; Cloudinary nije povezan.
+- Posle 15 minuta bez saobracaja servis se gasi, pa prvi zahtev traje oko minut. Dok spava, ni worker-i ne rade.
+- Besplatan Render Key Value (25 MB) ne cuva podatke posle restarta: gube se poslovi u redu i crna lista tokena,
+  pa odjavljeni token ponovo vazi do isteka.
+- Koristi se Render Key Value umesto Upstash-a jer na privatnoj mrezi ne trazi TLS.
+- Slike se cuvaju u bazi; Cloudinary nije potreban.
