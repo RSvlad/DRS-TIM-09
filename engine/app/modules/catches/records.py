@@ -14,7 +14,7 @@ def record_catch(location_id: Optional[int] = None, user_id: Optional[int] = Non
     Pri jednakoj tezini pobedjuje raniji datum ulova, pa raniji zapis (manji id), da rezultat bude stabilan.
     `user_id` znaci ulov koji je taj korisnik LICNO zabelezio, bez obzira na ciju je lokaciju.
     """
-    query = Catch.query.options(joinedload(Catch.species), joinedload(Catch.location))
+    query = Catch.query.options(joinedload(Catch.species), joinedload(Catch.location), joinedload(Catch.user))
     if location_id is not None:
         query = query.filter(Catch.location_id == location_id)
     if user_id is not None:

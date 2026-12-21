@@ -7,6 +7,7 @@ import LocationDetailPage from "../src/pages/LocationDetailPage";
 import { location } from "./fixtures";
 
 vi.mock("../src/services/api", () => ({ default: { get: vi.fn(), put: vi.fn(), delete: vi.fn() } }));
+vi.mock("../src/components/catches/LocationCatches", () => ({ default: () => null }));
 const auth = { user: null };
 vi.mock("../src/hooks/useAuth", () => ({ useAuth: () => auth }));
 const emptyComments = { data: { items: [], page: 1, per_page: 10, total: 0, pages: 0 } };

@@ -62,6 +62,42 @@ def make_catch(user, location, species="som", **changes):
     return catch
 
 
+def test_javni_ulovi_i_rekord_lokacije(client, fisherman, author, location):
+    location_id = location.id
+    assert client.get(f"/locations/{location_id}/catches/record").get_json() == {"record": None}
+    assert client.get(f"/locations/{location_id}/catches").get_json()["total"] == 0
+    later = make_catch(fisherman, location, weight_kg=8, caught_at="2025-06-03")
+    earlier = make_catch(author, location, weight_kg=8, caught_at="2025-06-01")
+    make_catch(fisherman, location, weight_kg=2, caught_at="2025-06-04")
+
+    response = client.get(f"/locations/{location_id}/catches?page=1&per_page=2")
+    assert response.status_code == 200
+    body = response.get_json()
+    assert (body["page"], body["per_page"], body["total"]) == (1, 2, 3)
+    assert body["items"][1]["id"] == later.id
+    assert client.get(f"/locations/{location_id}/catches?page=2&per_page=2").get_json()["items"][0]["id"] == earlier.id
+    record = client.get(f"/locations/{location_id}/catches/record").get_json()["record"]
+    assert record["id"] == earlier.id
+    assert record["location_id"] == location_id
+    assert record["user"]["id"] == author.id
+    assert record["caught_on"] == "2025-06-01"
+    assert record["weight_kg"] == 8
+    assert client.get("/locations/999999/catches").status_code == 404
+    assert client.get("/locations/999999/catches/record").status_code == 404
+    assert client.get(f"/locations/{location_id}/catches?page=0").status_code == 422
+
+
+def test_rekord_autora_je_njegov_licni_ulov(client, author, fisherman, location):
+    assert client.get(f"/authors/{author.id}/catches/record").get_json() == {"record": None}
+    own = make_catch(author, location, weight_kg=3)
+    make_catch(fisherman, location, weight_kg=20)
+    record = client.get(f"/authors/{author.id}/catches/record").get_json()["record"]
+    assert record["id"] == own.id
+    assert client.get(f"/authors/{author.id}").get_json()["author"]["biggest_catch"]["id"] == own.id
+    assert client.get(f"/authors/{fisherman.id}/catches/record").status_code == 404
+    assert client.get("/authors/999999/catches/record").status_code == 404
+
+
 def test_admin_ne_brise_autora_sa_tudjim_ulovima(client, auth, make_user, author, fisherman, location):
     admin = make_user(Role.ADMINISTRATOR)
     own_catch = make_catch(author, location)
