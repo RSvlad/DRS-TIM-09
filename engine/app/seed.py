@@ -8,14 +8,14 @@ posle entiteta od kojih zavisi (npr. ocene posle lokacija). Spisak naloga dopuni
 from __future__ import annotations
 
 from datetime import date
-from typing import Tuple
+from typing import Dict, Tuple
 
 import click
 from flask import Flask
 from werkzeug.security import generate_password_hash
 
 from .extensions import db
-from .models import FishSpecies, Location, LocationRating, Role, User
+from .models import Catch, FishSpecies, Location, LocationComment, LocationRating, Role, User
 from .modules.locations.cache import invalidate_location_caches
 
 # Ista lozinka za sve test naloge; ispunjava pravila jacine iz validation.Password.
@@ -104,16 +104,24 @@ TEST_RATINGS = (
 )
 
 
-def seed_ratings() -> Tuple[int, int]:
-    """Ocene test lokacija. Postojeca ocena se ne menja; bez korisnika ili lokacije ocena se preskace."""
-    users = {u.email: u for u in User.query.filter(User.email.in_([row[0] for row in TEST_RATINGS]))}
-    # Lokacija se trazi po autoru i nazivu, da se ne oceni tudja lokacija istog naziva.
+def _test_users() -> Dict[str, User]:
+    """Test nalozi iz baze, po imejlu."""
+    return {u.email: u for u in User.query.filter(User.email.in_([row[2] for row in TEST_USERS]))}
+
+
+def _test_locations() -> Dict[str, Location]:
+    """Test lokacije iz baze, po nazivu. Proverava se i autor, da se ne dira tudja lokacija istog naziva."""
     authors = {row[1]: row[0] for row in TEST_LOCATIONS}
-    locations = {
+    return {
         location.name: location
         for location in Location.query.filter(Location.name.in_(list(authors)))
         if location.author.email == authors[location.name]
     }
+
+
+def seed_ratings() -> Tuple[int, int]:
+    """Ocene test lokacija. Postojeca ocena se ne menja; bez korisnika ili lokacije ocena se preskace."""
+    users, locations = _test_users(), _test_locations()
 
     created = 0
     for email, name, value in TEST_RATINGS:
@@ -125,9 +133,81 @@ def seed_ratings() -> Tuple[int, int]:
         db.session.add(LocationRating(location_id=location.id, user_id=user.id, value=value))
         created += 1
     db.session.commit()
-    if created:
-        invalidate_location_caches()
     return created, len(TEST_RATINGS) - created
+
+
+# (imejl, naziv lokacije, naslov, tekst)
+TEST_COMMENTS = (
+    ("ribolovac1@ribolov.test", "Dunav kod Zemuna", "Smudj uvece",
+     "Od sumraka je krenuo smudj. Na obali ima dovoljno mesta za dvoje."),
+    ("ribolovac2@ribolov.test", "Dunav kod Zemuna", "Jaka struja",
+     "Posle kise je struja jaka, ponesite teze olovo."),
+    ("ribolovac3@ribolov.test", "Savsko jezero", "Dobro za pocetnike",
+     "Prilaz je lak, a babuska radi ceo dan."),
+    ("autor1@ribolov.test", "Savsko jezero", "Guzva vikendom",
+     "Vikendom dodjite rano, posle devet nema slobodnih mesta."),
+    ("ribolovac2@ribolov.test", "Tisa kod Titela", "Odlicna stuka",
+     "Na varalicu je bilo nekoliko lepih udaraca uz trsku."),
+    ("ribolovac1@ribolov.test", "Uvac", "Ponesite toplu odecu",
+     "Nocu je i u prolece hladno, ali je pastrmka vredna truda."),
+)
+
+
+def seed_comments() -> Tuple[int, int]:
+    """Komentari na test lokacijama. Isti naslov istog korisnika na istoj lokaciji se preskace.
+
+    Upis ide direktno u bazu, pa autori lokacija ne dobijaju imejl.
+    """
+    users, locations = _test_users(), _test_locations()
+
+    created = 0
+    for email, name, title, text in TEST_COMMENTS:
+        user, location = users.get(email), locations.get(name)
+        if user is None or location is None:
+            continue
+        if LocationComment.query.filter_by(location_id=location.id, user_id=user.id, title=title).first():
+            continue
+        db.session.add(LocationComment(location_id=location.id, user_id=user.id, title=title, text=text))
+        created += 1
+    db.session.commit()
+    return created, len(TEST_COMMENTS) - created
+
+
+# (imejl, naziv lokacije, vrsta, tezina kg, duzina cm, datum ulova)
+# Administrator ne vodi dnevnik ulova (#27). Savsko jezero je namerno bez ulova: vidi se prazno stanje
+# i lokacija moze da se obrise (lokacija sa ulovima ne moze).
+TEST_CATCHES = (
+    ("ribolovac1@ribolov.test", "Dunav kod Zemuna", "smudj", 2.4, 58, date(2026, 8, 15)),
+    ("ribolovac2@ribolov.test", "Dunav kod Zemuna", "som", 11.8, 118, date(2026, 8, 29)),
+    ("ribolovac1@ribolov.test", "Dunav kod Zemuna", "deverika", 1.1, 39, date(2026, 9, 6)),
+    ("ribolovac2@ribolov.test", "Tisa kod Titela", "stuka", 4.6, 82, date(2026, 10, 3)),
+    ("ribolovac3@ribolov.test", "Tisa kod Titela", "smudj", 1.9, 52, date(2026, 10, 17)),
+    ("autor1@ribolov.test", "Tisa kod Titela", "mrena", 2.1, 55, date(2026, 11, 7)),
+    ("ribolovac1@ribolov.test", "Uvac", "pastrmka", 1.7, 49, date(2026, 5, 16)),
+    ("autor2@ribolov.test", "Uvac", "klen", 1.3, 43, date(2026, 5, 23)),
+)
+
+
+def seed_catches() -> Tuple[int, int]:
+    """Ulovi na test lokacijama. Ulov istog korisnika, lokacije, vrste i datuma se preskace.
+
+    Upis ide direktno u bazu, pa se ne salju obavestenja o ulovu.
+    """
+    users, locations = _test_users(), _test_locations()
+    species = {s.name: s for s in FishSpecies.query.all()}
+
+    created = 0
+    for email, name, fish, weight_kg, length_cm, caught_at in TEST_CATCHES:
+        user, location = users.get(email), locations.get(name)
+        if user is None or location is None:
+            continue
+        key = {"user_id": user.id, "location_id": location.id, "species_id": species[fish].id, "caught_at": caught_at}
+        if Catch.query.filter_by(**key).first():
+            continue
+        db.session.add(Catch(weight_kg=weight_kg, length_cm=length_cm, **key))
+        created += 1
+    db.session.commit()
+    return created, len(TEST_CATCHES) - created
 
 
 # Redosled je bitan: entitet ide posle onih na koje se poziva.
@@ -135,6 +215,8 @@ SEEDERS = (
     ("korisnici", seed_users),
     ("lokacije", seed_locations),
     ("ocene", seed_ratings),
+    ("komentari", seed_comments),
+    ("ulovi", seed_catches),
 )
 
 

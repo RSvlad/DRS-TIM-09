@@ -1,7 +1,7 @@
-"""Seed test lokacija (#19) i ocena (#21)."""
+"""Seed test lokacija (#19), ocena (#21), komentara (#23) i ulova (#27)."""
 from app.extensions import db
-from app.models import Location, LocationRating, User
-from app.seed import seed_locations, seed_ratings, seed_users
+from app.models import Catch, Location, LocationComment, LocationRating, Role, User
+from app.seed import seed_catches, seed_comments, seed_locations, seed_ratings, seed_users
 
 
 def test_seed_pravi_lokacije_za_test_autore():
@@ -50,3 +50,29 @@ def test_seed_ocena_se_moze_ponoviti_i_ne_menja_postojece():
 def test_seed_bez_lokacija_ne_pravi_ocene():
     seed_users()
     assert seed_ratings() == (0, 10)
+
+
+def test_seed_pravi_komentare_i_ulove_bez_duplikata():
+    seed_users()
+    seed_locations()
+    assert seed_comments() == (6, 0)
+    assert seed_catches() == (8, 0)
+    assert seed_comments() == (0, 6)
+    assert seed_catches() == (0, 8)
+    assert LocationComment.query.count() == 6
+    assert Catch.query.count() == 8
+
+
+def test_seed_ulovi_postuju_pravila_dnevnika():
+    seed_users()
+    seed_locations()
+    seed_catches()
+    for catch in Catch.query.all():
+        assert catch.user.role != Role.ADMINISTRATOR
+        assert catch.species in catch.location.species
+
+
+def test_seed_bez_lokacija_ne_pravi_komentare_ni_ulove():
+    seed_users()
+    assert seed_comments() == (0, 6)
+    assert seed_catches() == (0, 8)
