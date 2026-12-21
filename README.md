@@ -138,11 +138,6 @@ podatak iz kesa sa `stale: true` ili, ako ga nema, `available: false` i poruka (
 `flask --app wsgi weather forecast 44.8 20.4` i `flask --app wsgi weather status`. Detalji i podesavanja:
 [docs/vremenski-api.md](docs/vremenski-api.md).
 
-Javna ruta `GET /locations/<id>/forecast` (#34) vraca trenutno stanje, dnevnu prognozu i rezultat zasebnog
-`fishing-scorer` worker-a (#33). Dok se ocena racuna, `score_status` je `queued` ili `running`; po zavrsetku
-odgovor sadrzi ocene po datumima. Neispravna/nepostojeca lokacija vraca 404, a nedostupna prognoza ili ocena
-vraca urednu poruku bez uticaja na ostatak detalja lokacije. Klijent prikazuje vremenske uslove, ocenu i preporuku.
-
 Dnevne ocene povoljnosti ribolova racuna zaseban `fishing-scorer` worker (#33). Formula,
 tezine i provera opisani su u [docs/ocena-ribolova.md](docs/ocena-ribolova.md).
 
