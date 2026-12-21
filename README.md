@@ -138,6 +138,9 @@ podatak iz kesa sa `stale: true` ili, ako ga nema, `available: false` i poruka (
 `flask --app wsgi weather forecast 44.8 20.4` i `flask --app wsgi weather status`. Detalji i podesavanja:
 [docs/vremenski-api.md](docs/vremenski-api.md).
 
+Dnevne ocene povoljnosti ribolova racuna zaseban `fishing-scorer` worker (#33). Formula,
+tezine i provera opisani su u [docs/ocena-ribolova.md](docs/ocena-ribolova.md).
+
 Client (nakon sto je zadatak #6 zavrsen):
 
 ```
