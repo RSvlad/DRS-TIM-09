@@ -23,9 +23,9 @@ Svaki merge PR-a u `main` sam pokrece novi deploy. Druge grane se ne deploy-uju.
 Konfiguracija mora vec biti na `main` grani.
 
 1. **Neon**: napraviti projekat u regiji Frankfurt i zapisati host, ime baze, korisnika i lozinku.
-2. **Brevo**: napraviti nalog, potvrditi adresu posiljaoca i napraviti SMTP kljuc.
+2. **Imejl (opciono)**: servis koji prima na portu 2525 (npr. Brevo). Bez njega se imejlovi samo ispisuju u log.
 3. **Render**: New > Blueprint, izabrati repozitorijum i granu `main`. Uneti vrednosti koje trazi
-   (`DB_*`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM`). Za `CLIENT_URL` za sada uneti `http://localhost:5173`.
+   (`DB_*`; `SMTP_*` i `MAIL_FROM` ostaviti prazno ako se imejlovi ne salju). Za `CLIENT_URL` za sada uneti `http://localhost:5173`.
 4. **Vercel**: Add New > Project, isti repozitorijum, Root Directory `client`. Dodati `VITE_API_URL` sa adresom
    engine-a sa Render-a (bez `/` na kraju). U Settings > Environments proveriti da je Production Branch `main`.
 5. **Render**: postaviti `CLIENT_URL` na adresu klijenta sa Vercel-a (bez `/` na kraju).
