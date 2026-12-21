@@ -35,6 +35,11 @@ Worker racuna ocene u zasebnom procesu. Isti ulaz i verzija formule koriste isti
 Posao na cekanju istice posle 5 minuta, a rezultat posle jednog sata. Ako posao istekne,
 moze se ponovo zakazati. Nedostupan Redis pri zakazivanju vraca gresku 503.
 
+Preuzimanje posla i upis roka obrade od 30 sekundi obavljaju se atomarno u Redis-u.
+Worker vraca poslove kojima je rok istekao u red. Rezultat moze da upise samo worker
+koji ima vazecu oznaku preuzimanja tog posla. Posle prekida veze ili gasenja procesa
+drugi worker moze da preuzme posao po isteku roka.
+
 Docker Compose pokrece servis `fishing-scorer`. Rucna provera iz PowerShell-a
 
 ```powershell

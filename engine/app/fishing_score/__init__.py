@@ -23,6 +23,18 @@ _ID_PATTERN = re.compile(r"^[0-9a-f]{64}$")
 _ENQUEUE = """
 if redis.call('SET', KEYS[1], ARGV[1], 'EX', ARGV[2], 'NX') then
     redis.call('LPUSH', KEYS[2], ARGV[3])
+else
+    -- Poslovi iz prethodne verzije nemaju rok obrade ni pouzdan red.
+    local raw = redis.call('GET', KEYS[1])
+    if raw then
+        local job = cjson.decode(raw)
+        if not job.queue_version and (job.status == 'queued' or job.status == 'running') then
+            job.status = 'queued'
+            job.queue_version = 1
+            redis.call('SET', KEYS[1], cjson.encode(job), 'EX', ARGV[2])
+            redis.call('LPUSH', KEYS[2], ARGV[3])
+        end
+    end
 end
 return 1
 """
@@ -39,7 +51,7 @@ def enqueue_scores(forecast: Dict[str, Any]) -> Dict[str, Any]:
     days = [{field: day.get(field) for field in fields} for day in daily]
     encoded = json.dumps({"version": FORMULA_VERSION, "daily": days}, sort_keys=True, allow_nan=False)
     job_id = hashlib.sha256(encoded.encode("utf-8")).hexdigest()
-    job = json.dumps({"id": job_id, "status": "queued", "daily": days})
+    job = json.dumps({"id": job_id, "status": "queued", "queue_version": 1, "daily": days})
     try:
         client = get_redis()
         client.eval(_ENQUEUE, 2, JOB_KEY.format(job_id), QUEUE_KEY, job, PENDING_TTL, job_id)

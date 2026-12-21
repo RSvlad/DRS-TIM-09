@@ -12,8 +12,9 @@ import redis
 from flask import Flask
 from redis.exceptions import RedisError
 
-from . import JOB_KEY, PENDING_TTL, QUEUE_KEY, RESULT_TTL, enqueue_scores, get_score_job
+from . import JOB_KEY, enqueue_scores, get_score_job
 from .algorithm import score_days
+from .queue import claim_job, complete_job, recover_jobs
 
 log = logging.getLogger(__name__)
 POLL_SECONDS = 2
@@ -27,16 +28,14 @@ class ScoreWorker:
     def stop(self, *_: Any) -> None:
         self.running = False
 
-    def process(self, job_id: str) -> None:
+    def process(self, job_id: str, lease: str) -> None:
         key = JOB_KEY.format(job_id)
         raw = self.redis.get(key)
         if raw is None:
             return
         job = json.loads(raw)
-        if job["status"] != "queued":
+        if job["status"] != "running" or job.get("lease") != lease:
             return
-        job["status"] = "running"
-        self.redis.set(key, json.dumps(job), ex=PENDING_TTL)
         try:
             scores = score_days(job["daily"])
         except (ValueError, TypeError, KeyError):
@@ -44,14 +43,24 @@ class ScoreWorker:
             result = {"id": job_id, "status": "failed", "scores": None}
         else:
             result = {"id": job_id, "status": "done", "scores": scores}
-        self.redis.set(key, json.dumps(result), ex=RESULT_TTL)
+        complete_job(self.redis, job_id, lease, result)
+
+    def run_once(self) -> bool:
+        recover_jobs(self.redis)
+        claim = claim_job(self.redis)
+        if claim is None:
+            return False
+        self.process(*claim)
+        return True
 
     def run(self) -> None:
         while self.running:
             try:
-                item = self.redis.brpop(QUEUE_KEY, timeout=POLL_SECONDS)
-                if item is not None:
-                    self.process(item[1])
+                if not self.run_once():
+                    for _ in range(5):
+                        if not self.running:
+                            break
+                        time.sleep(0.2)
             except RedisError:
                 log.exception("Redis nije dostupan pri racunanju ocene.")
                 # Kratka pauza omogucava gasenje procesa i kad Redis ne radi.
