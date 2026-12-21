@@ -94,6 +94,8 @@ def load_config(env: Optional[Mapping[str, str]] = None) -> Dict[str, Any]:
         "JWT_ACCESS_TOKEN_EXPIRES": timedelta(minutes=_int(env, "JWT_EXPIRES_MINUTES", 60)),
         "SQLALCHEMY_DATABASE_URI": database_uri.render_as_string(hide_password=False),
         "SQLALCHEMY_TRACK_MODIFICATIONS": False,
+        # Neon gasi bazu posle neaktivnosti: proveriti vezu iz pool-a pre upotrebe.
+        "SQLALCHEMY_ENGINE_OPTIONS": {"pool_pre_ping": True},
         "REDIS_HOST": env.get("REDIS_HOST", "localhost"),
         "REDIS_PORT": _int(env, "REDIS_PORT", 6379),
         # Opciona lozinka Redis-a; prazna vrednost znaci da Redis nema lozinku (lokalni razvoj).
