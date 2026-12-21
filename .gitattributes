@@ -1,0 +1,2 @@
+# Shell skripte se izvrsavaju u Linux kontejneru i moraju imati LF.
+*.sh text eol=lf
