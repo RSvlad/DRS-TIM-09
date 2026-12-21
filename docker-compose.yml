@@ -137,6 +137,19 @@ services:
       redis:
         condition: service_healthy
 
+  # Ocene prognoze racuna poseban proces (#33).
+  fishing-scorer:
+    build:
+      context: .
+      dockerfile: docker/engine.Dockerfile
+    restart: unless-stopped
+    environment: *engine-env
+    command: ["flask", "--app", "wsgi", "fishing-score-worker"]
+    init: true
+    depends_on:
+      redis:
+        condition: service_healthy
+
   client:
     build:
       context: .

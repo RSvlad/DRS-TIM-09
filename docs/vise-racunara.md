@@ -37,7 +37,7 @@ docker compose -f docker-compose.yml -f docker-compose.network.yml up -d --wait 
 **Racunar sa engine-om** (`192.168.0.11`), zajedno sa mail worker-om (`mailer`) i worker-om za PDF izvestaje (`reporter`). `--no-deps` ne podize lokalnu bazu i Redis:
 
 ```
-docker compose up -d --build --no-deps --wait engine mailer reporter
+docker compose up -d --build --no-deps --wait engine mailer reporter fishing-scorer
 ```
 
 Engine pri startu sam izvrsi migracije nad udaljenom bazom. Ako podaci jos nisu dostupni, kontejner se restartuje
