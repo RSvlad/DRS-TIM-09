@@ -89,3 +89,13 @@ def get_author(author_id: int):
     if author is None or author.role != Role.AUTOR:
         raise NotFoundError("Autor ne postoji.")
     return jsonify({"author": serialize_author_profile(author)})
+
+
+@bp.get("/<int:author_id>/catches/record")
+def author_catch_record(author_id: int):
+    """Najveci ulov koji je autor licno zabelezio."""
+    author = db.session.get(User, author_id)
+    if author is None or author.role != Role.AUTOR:
+        raise NotFoundError("Autor ne postoji.")
+    record = record_catch(user_id=author_id)
+    return jsonify({"record": serialize_catch(record) if record is not None else None})

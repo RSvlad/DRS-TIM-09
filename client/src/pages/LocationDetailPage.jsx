@@ -198,7 +198,7 @@ export default function LocationDetailPage() {
       </section>
 
       <WeatherForecast locationId={location.id} lat={latitude} lon={longitude} />
-      <LocationCatches locationId={location.id} />
+      <LocationCatches key={location.id} locationId={location.id} />
       <LocationRating location={location} onSummaryChange={handleRatingChange} />
       <LocationComments locationId={location.id} />
 

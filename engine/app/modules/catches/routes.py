@@ -75,7 +75,7 @@ def list_my_catches():
     page, per_page = args.get("page", 1), args.get("per_page", DEFAULT_PER_PAGE)
     result = (
         Catch.query.filter_by(user_id=current_user().id)
-        .options(joinedload(Catch.species), joinedload(Catch.location))
+        .options(joinedload(Catch.species), joinedload(Catch.location), joinedload(Catch.user))
         .order_by(Catch.caught_at.desc(), Catch.id.desc())
         .paginate(page=page, per_page=per_page, error_out=False)
     )

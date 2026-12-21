@@ -91,6 +91,15 @@ svoje zapise. Vrsta i lokacija moraju postojati; tezina i duzina su pozitivne vr
 buducnosti po lokalnom vremenu (backend tolerise jedan dan razlike zbog UTC offseta). Opcionu sliku dodati/ukloniti preko `PUT`/`DELETE /catches/<id>/image` (multipart polje `file`).
 Klijent: `/ulovi`. Administratorski PDF izvestaj prikazuje najcescu vrstu i ukupan broj ulova.
 
+Ulovi lokacije (#28) su javni. `GET /locations/<id>/catches?page=1&per_page=20` vraca
+`{items, page, per_page, total}`, od najnovijeg datuma ulova. `GET /locations/<id>/catches/record` vraca
+`{record: <ulov> | null}`. Rekord je najveci po tezini, a pri istoj tezini bira se raniji datum ulova,
+zatim manji ID. Nepostojeca lokacija vraca 404. `GET /authors/<id>/catches/record` vraca najveci ulov koji je
+autor licno zabelezio. Isti podatak je dostupan kao `biggest_catch` na profilu autora.
+Javni ulov sadrzi `id`, `location_id`, `user`, `species`, `weight_kg`, `length_cm`, `caught_on`,
+`image_url` i `created_at`. Klijent na stranici lokacije prikazuje rekord, paginiranu listu i formu za unos
+za ribolovce i autore.
+
 Profil autora (#25, `app/modules/authors`): javno, bez prijave, `GET /authors/<id>` vraca `{"author": {"id", "first_name",
 "last_name", "image_url", "joined_at", "location_count", "average_rating", "rating_count", "biggest_catch"}}`. Prosek je
 prosek svih ocena svih autorovih lokacija na jednu decimalu (`null` dok nema ocena), a `biggest_catch` je najtezi ulov koji je
