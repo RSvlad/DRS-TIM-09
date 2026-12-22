@@ -2,7 +2,7 @@
 
 Prognozu preuzima **iskljucivo engine** (`engine/app/weather/`), sa javnog API-ja
 [Open-Meteo](https://open-meteo.com/en/docs) koji ne trazi kljuc. Klijent u pregledacu nikad ne zove API direktno.
-Ocena povoljnosti je zadatak #33, REST ruta #34.
+Ocena povoljnosti se racuna u worker-u #33. Ruta i prikaz prognoze za lokaciju su u #34.
 
 ## Upotreba
 
@@ -142,6 +142,34 @@ docker compose exec engine flask --app wsgi weather clear-cache                 
 ```
 
 Negativne koordinate idu posle `--`, npr. `weather forecast -- -33.9 18.4`.
+
+## Prognoza na stranici lokacije (#34)
+
+Javni endpoint `GET /locations/<id>/forecast` uzima prognozu preko `get_location_forecast`, pa koristi
+postojeci svezi kes ili fallback na poslednji podatak. Nepostojeca lokacija vraca 404.
+
+Odgovor sa prognozom sadrzi:
+
+```json
+{
+  "available": true,
+  "stale": false,
+  "message": null,
+  "forecast": {"current": {}, "daily": []},
+  "score_status": "queued",
+  "scores": null,
+  "score_message": null
+}
+```
+
+`score_status` moze biti `queued`, `running`, `done`, `failed` ili `unavailable`.
+Kad je `done`, `scores` je niz rezultata iz #33, po datumu prognoze. Klijent ponavlja GET dok worker
+ne zavrsi obradu. Ako vremenski API nema podatak, HTTP odgovor ostaje 200 sa `available: false`,
+`forecast: null` i porukom iz kesa. Za fallback sa starim podatkom `stale: true` i `message` objasnjavaju
+da podatak mozda nije aktuelan. Greska Redis reda za ocene ne skriva dostupnu prognozu.
+
+Komponenta `WeatherForecast` na stranici lokacije prikazuje trenutnu temperaturu, vetar i pritisak,
+prognozu za svaki dan, dnevnu ocenu i preporuku. Neuspesno ucitavanje ostaje unutar kartice prognoze.
 
 Demonstracija otvaranja kruga: podesiti `WEATHER_API_URL` na adresu koja ne odgovara (npr. `http://10.255.255.1/`)
 i `WEATHER_TIMEOUT_SECONDS=1`, pa pozvati `weather forecast` tri puta: posle treceg timeout-a krug je `open`,
