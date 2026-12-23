@@ -1,4 +1,4 @@
-"""Vremenska prognoza sa Open-Meteo API-ja (#31). Vidi docs/vremenski-api.md.
+"""Vremenska prognoza sa Open-Meteo API-ja (#31), uz MET Norway kao rezervu (#71). Vidi docs/vremenski-api.md.
 
 Upotreba u engine-u (kes u Redis-u i fallback, #32):
 
@@ -18,7 +18,8 @@ from flask import Flask
 
 from .circuit_breaker import CLOSED, HALF_OPEN, OPEN, CircuitBreaker, CircuitOpenError
 from .cache import clear_cache, get_forecast, get_location_forecast
-from .client import WeatherUnavailable, circuit_breaker, fetch_forecast, fetch_location_forecast
+from .client import (BREAKER_NAME, FALLBACK_BREAKER_NAME, WeatherUnavailable, circuit_breaker, fetch_forecast,
+                     fetch_location_forecast)
 
 __all__ = [
     "CLOSED", "HALF_OPEN", "OPEN", "CircuitBreaker", "CircuitOpenError", "WeatherUnavailable",
@@ -63,13 +64,18 @@ def register_weather_commands(app: Flask) -> None:
     @weather.command("reset")
     def reset_command() -> None:
         """Rucno zatvara krug (brise stanje breaker-a iz Redis-a)."""
-        breaker = circuit_breaker()
-        breaker.redis.delete(breaker.failures_key, breaker.open_key, breaker.probe_key)
+        for name in (BREAKER_NAME, FALLBACK_BREAKER_NAME):
+            breaker = circuit_breaker(name)
+            breaker.redis.delete(breaker.failures_key, breaker.open_key, breaker.probe_key)
         _echo_state()
 
 
 def _echo_state() -> None:
-    breaker = circuit_breaker()
+    for name in (BREAKER_NAME, FALLBACK_BREAKER_NAME):
+        _echo_breaker(circuit_breaker(name))
+
+
+def _echo_breaker(breaker: CircuitBreaker) -> None:
     state = breaker.state()
     line = "Circuit breaker '{}': {}, uzastopnih gresaka {}/{}".format(
         breaker.name, state, breaker.failures(), breaker.failure_threshold)

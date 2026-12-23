@@ -51,6 +51,11 @@ def _in_range(name: str, value: Any, low: float, high: float) -> Any:
     return value
 
 
+def _fallback_url(env):
+    value = env.get("WEATHER_FALLBACK_URL") or "https://api.met.no/weatherapi/locationforecast/2.0/compact"
+    return None if value.lower() == "off" else value
+
+
 def load_config(env: Optional[Mapping[str, str]] = None) -> Dict[str, Any]:
     """Cita konfiguraciju iz environment-a i vraca je kao dict za `app.config`."""
     env = os.environ if env is None else env
@@ -114,6 +119,10 @@ def load_config(env: Optional[Mapping[str, str]] = None) -> Dict[str, Any]:
         "MAX_CONTENT_LENGTH": max_image_bytes + 1024 * 1024,
         # Vremenski API (Open-Meteo, bez kljuca) i circuit breaker; vidi docs/vremenski-api.md.
         "WEATHER_API_URL": env.get("WEATHER_API_URL") or "https://api.open-meteo.com/v1/forecast",
+        # Rezerva kada Open-Meteo nije dostupan (MET Norway); WEATHER_FALLBACK_URL=off je iskljucuje.
+        "WEATHER_FALLBACK_URL": _fallback_url(env),
+        # MET vraca vreme u UTC; dani prognoze se racunaju u ovoj zoni.
+        "WEATHER_FALLBACK_TIMEZONE": env.get("WEATHER_FALLBACK_TIMEZONE") or "Europe/Belgrade",
         "WEATHER_TIMEOUT_SECONDS": _in_range(
             "WEATHER_TIMEOUT_SECONDS", _float(env, "WEATHER_TIMEOUT_SECONDS", 5.0), 0.5, 60),
         "WEATHER_FORECAST_DAYS": _in_range("WEATHER_FORECAST_DAYS", _int(env, "WEATHER_FORECAST_DAYS", 5), 3, 5),

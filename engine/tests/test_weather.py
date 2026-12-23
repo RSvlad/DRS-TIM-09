@@ -408,7 +408,7 @@ def test_api_down_returns_last_cached_as_stale(app, fake_redis, urlopen):
     assert result["from_cache"] is True
     assert result["message"] == weather_cache.STALE_MESSAGE
     assert result["forecast"] == fresh["forecast"]  # fetched_at kaze koliko je star
-    assert len(urlopen.calls) == 2
+    assert len(urlopen.calls) == 3  # Open-Meteo, pa rezerva MET Norway
 
 
 def test_open_circuit_serves_stale_without_calling_api(app, fake_redis, urlopen):
@@ -502,3 +502,75 @@ def test_clear_cache_removes_only_weather_keys(app, fake_redis, urlopen):
     assert weather_cache.clear_cache() == 4
     assert fake_redis.get("circuit:open-meteo:failures") == "1"
     assert weather_cache.get_forecast(44.82, 20.46)["from_cache"] is False
+
+
+# --- rezerva: MET Norway (#71) ---
+
+def met_payload(days=6):
+    """Dva zapisa po danu (UTC 10h i 23h); 23h UTC je u Beogradu vec sledeci dan."""
+    def item(day, hour, temperature, wind, direction, rain):
+        details = {"air_temperature": temperature, "wind_speed": wind, "wind_from_direction": direction,
+                   "air_pressure_at_sea_level": 1010.0 + hour / 10}
+        return {"time": "2026-12-{:02d}T{:02d}:00:00Z".format(day, hour),
+                "data": {"instant": {"details": details},
+                         "next_1_hours": {"details": {"precipitation_amount": rain}}}}
+
+    series = []
+    for day in range(13, 13 + days):
+        series += [item(day, 10, 5.0, 2.0, 350.0, 0.5), item(day, 23, 1.0, 2.0, 10.0, 0.2)]
+    return {"properties": {"timeseries": series}}
+
+
+@pytest.fixture
+def both_apis(monkeypatch):
+    """Lazni urlopen sa posebnim odgovorom za Open-Meteo i za MET Norway."""
+    state = SimpleNamespace(open_meteo=http_error(429), met=met_payload(), calls=[])
+
+    def fake(request, timeout=None):
+        state.calls.append(request)
+        result = state.met if "met.no" in request.full_url else state.open_meteo
+        if isinstance(result, BaseException):
+            raise result
+        return FakeResponse(json.dumps(result).encode())
+
+    monkeypatch.setattr(weather_client.urllib.request, "urlopen", fake)
+    return state
+
+
+def test_met_norway_is_used_when_open_meteo_fails(app, fake_redis, both_apis):
+    forecast = weather_client.fetch_forecast(44.820012, 20.46)
+
+    assert forecast["source"] == "met-norway"
+    assert forecast["timezone"] == "Europe/Belgrade"
+    assert forecast["current"]["wind_speed"] == 7.2  # m/s -> km/h
+    assert len(forecast["daily"]) == 5
+    # 14.12. u Beogradu: 13.12. u 23h UTC i 14.12. u 10h UTC.
+    assert forecast["daily"][1] == {"date": "2026-12-14", "weather_code": None, "temperature_min": 1.0,
+                                    "temperature_max": 5.0, "precipitation": 0.7, "wind_speed_max": 7.2,
+                                    "wind_direction": 0, "pressure": 1011.6}
+    met = both_apis.calls[-1]
+    assert "lat=44.82&lon=20.46" in met.full_url
+    assert "github.com/RSvlad/DRS-TIM-09" in met.get_header("User-agent")
+
+
+def test_open_circuit_of_primary_still_uses_fallback(app, fake_redis, both_apis):
+    for _ in range(app.config["WEATHER_CB_FAILURE_THRESHOLD"] + 2):
+        assert weather_client.fetch_forecast(44.82, 20.46)["source"] == "met-norway"
+    assert weather_client.circuit_breaker().state() == OPEN
+    assert weather_client.circuit_breaker("met-no").state() == CLOSED
+
+
+@pytest.mark.parametrize("met", [http_error(403), http_error(500), {"properties": {}}, met_payload(days=1)])
+def test_both_sources_failing_reports_primary_reason(app, fake_redis, both_apis, met):
+    both_apis.met = met
+    with pytest.raises(WeatherUnavailable) as info:
+        weather_client.fetch_forecast(44.82, 20.46)
+    assert info.value.reason == "http_error"
+
+
+def test_fallback_can_be_disabled(app, fake_redis, both_apis, monkeypatch):
+    assert load_config(dict(BASE_ENV, WEATHER_FALLBACK_URL="off"))["WEATHER_FALLBACK_URL"] is None
+    monkeypatch.setitem(app.config, "WEATHER_FALLBACK_URL", None)
+    with pytest.raises(WeatherUnavailable):
+        weather_client.fetch_forecast(44.82, 20.46)
+    assert len(both_apis.calls) == 1

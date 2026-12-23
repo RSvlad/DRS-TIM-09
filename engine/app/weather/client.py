@@ -1,4 +1,5 @@
-"""Klijent za Open-Meteo (https://open-meteo.com). Iskljucivo engine poziva vremenski API.
+"""Klijent za Open-Meteo (https://open-meteo.com), uz MET Norway kao rezervu (`metno.py`).
+Iskljucivo engine poziva vremenski API.
 
 Svaki poziv ima timeout (WEATHER_TIMEOUT_SECONDS) i ide kroz circuit breaker sa stanjem u Redis-u
 (vidi `circuit_breaker.py`). Kada API nije dostupan baca se `WeatherUnavailable` (503), pa pozivalac
@@ -25,11 +26,14 @@ from flask import current_app
 
 from ..errors import ApiError
 from ..redis_client import get_redis
+from . import metno
 from .circuit_breaker import CircuitBreaker, CircuitOpenError
 
 log = logging.getLogger(__name__)
 
 BREAKER_NAME = "open-meteo"
+FALLBACK_BREAKER_NAME = "met-no"  # rezerva ima svoj krug
+USER_AGENT = "ribolov-engine"
 MAX_RESPONSE_BYTES = 1024 * 1024  # odgovor za 5 dana ima par KB; vise od ovoga nije ispravan odgovor
 
 CURRENT_VARS = ("temperature_2m", "wind_speed_10m", "wind_direction_10m", "pressure_msl", "weather_code")
@@ -83,9 +87,22 @@ def fetch_forecast(latitude: float, longitude: float) -> Dict[str, Any]:
 
     Vraca recnik spreman za JSON (i za kes):
     `{"source", "fetched_at", "latitude", "longitude", "timezone", "units", "current": {...}, "daily": [...]}`.
-    Baca `WeatherUnavailable` ako API nije dostupan ili je krug otvoren.
+    Ako Open-Meteo nije dostupan, podatak daje MET Norway (`source` kaze koji). Baca `WeatherUnavailable`
+    (sa razlogom za Open-Meteo) ako ni rezerva ne uspe ili je iskljucena.
     """
     check_coordinates(latitude, longitude)
+    try:
+        return _fetch_open_meteo(latitude, longitude)
+    except WeatherUnavailable as primary:
+        if not current_app.config["WEATHER_FALLBACK_URL"]:
+            raise
+        try:
+            return _fetch_met_norway(latitude, longitude)
+        except WeatherUnavailable:
+            raise primary
+
+
+def _fetch_open_meteo(latitude: float, longitude: float) -> Dict[str, Any]:
     config = current_app.config
     days = config["WEATHER_FORECAST_DAYS"]
     url = "{}?{}".format(config["WEATHER_API_URL"], urlencode({
@@ -102,25 +119,45 @@ def fetch_forecast(latitude: float, longitude: float) -> Dict[str, Any]:
     def request() -> Dict[str, Any]:
         return _parse(_get_json(url, timeout), latitude, longitude, days)
 
+    return _guarded_call(BREAKER_NAME, request)
+
+
+def _fetch_met_norway(latitude: float, longitude: float) -> Dict[str, Any]:
+    config = current_app.config
+    url = metno.build_url(config["WEATHER_FALLBACK_URL"], latitude, longitude)
+
+    def request() -> Dict[str, Any]:
+        payload = _get_json(url, config["WEATHER_TIMEOUT_SECONDS"], metno.USER_AGENT)
+        try:
+            parsed = metno.parse(payload, config["WEATHER_FORECAST_DAYS"], config["WEATHER_FALLBACK_TIMEZONE"])
+        except ValueError as exc:
+            raise _ServiceFailure("invalid_response", str(exc))
+        return _forecast(metno.SOURCE, latitude, longitude, parsed["timezone"], parsed["current"], parsed["daily"])
+
+    return _guarded_call(FALLBACK_BREAKER_NAME, request)
+
+
+def _guarded_call(name: str, request: Any) -> Dict[str, Any]:
+    """Poziv kroz circuit breaker servisa `name`; sve greske postaju `WeatherUnavailable`."""
     try:
-        return circuit_breaker().call(request, is_failure=lambda exc: isinstance(exc, _ServiceFailure))
+        return circuit_breaker(name).call(request, is_failure=lambda exc: isinstance(exc, _ServiceFailure))
     except CircuitOpenError as exc:
-        log.info("Prognoza nije trazena, krug je otvoren (jos %s s).", exc.retry_after)
+        log.info("Prognoza nije trazena od %s, krug je otvoren (jos %s s).", name, exc.retry_after)
         raise WeatherUnavailable("circuit_open")
     except _ServiceFailure as exc:
-        log.warning("Vremenski API nije dostupan (%s): %s", exc.reason, exc)
+        log.warning("Vremenski API %s nije dostupan (%s): %s", name, exc.reason, exc)
         raise WeatherUnavailable(exc.reason)
     except _RequestRejected as exc:
-        log.error("Vremenski API je odbio zahtev: %s", exc)
+        log.error("Vremenski API %s je odbio zahtev: %s", name, exc)
         raise WeatherUnavailable("rejected")
 
 
-def circuit_breaker() -> CircuitBreaker:
-    """Breaker za Open-Meteo sa podesavanjima iz konfiguracije."""
+def circuit_breaker(name: str = BREAKER_NAME) -> CircuitBreaker:
+    """Breaker za vremenski servis (podrazumevano Open-Meteo) sa podesavanjima iz konfiguracije."""
     config = current_app.config
     return CircuitBreaker(
         get_redis(),
-        BREAKER_NAME,
+        name,
         failure_threshold=config["WEATHER_CB_FAILURE_THRESHOLD"],
         recovery_seconds=config["WEATHER_CB_RECOVERY_SECONDS"],
         # Proba je zakljucana dok traje jedan poziv (sa rezervom); ako proces padne, brava sama istekne.
@@ -130,8 +167,8 @@ def circuit_breaker() -> CircuitBreaker:
 
 # --- HTTP ---
 
-def _get_json(url: str, timeout: float) -> Any:
-    request = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": "ribolov-engine"})
+def _get_json(url: str, timeout: float, user_agent: str = USER_AGENT) -> Any:
+    request = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": user_agent})
     try:
         # timeout vazi za uspostavljanje veze i za svako citanje sa socket-a.
         with urllib.request.urlopen(request, timeout=timeout) as response:
@@ -184,39 +221,47 @@ def _parse(payload: Any, latitude: float, longitude: float, days: int) -> Dict[s
             raise _ServiceFailure("invalid_response", "nedostaje daily.{}".format(name))
         columns[name] = values
 
+    zone = payload.get("timezone") if isinstance(payload.get("timezone"), str) else None
+    current_out = {
+        "time": _text(current.get("time"), "current.time"),
+        "temperature": _number(current.get("temperature_2m"), "current.temperature_2m"),
+        "wind_speed": _number(current.get("wind_speed_10m"), "current.wind_speed_10m"),
+        "wind_direction": _number(current.get("wind_direction_10m"), "current.wind_direction_10m"),
+        "pressure": _number(current.get("pressure_msl"), "current.pressure_msl"),
+        "weather_code": _number(current.get("weather_code"), "current.weather_code", optional=True),
+    }
+    # Pojedinacne dnevne vrednosti mogu biti null (Open-Meteo ih nema za svaki dan); obradjuje ih prikaz/ocena.
+    daily_out = [
+        {
+            "date": _text(dates[i], "daily.time"),
+            "weather_code": _number(columns["weather_code"][i], "daily.weather_code", optional=True),
+            "temperature_min": _number(columns["temperature_2m_min"][i], "daily.temperature_2m_min",
+                                       optional=True),
+            "temperature_max": _number(columns["temperature_2m_max"][i], "daily.temperature_2m_max",
+                                       optional=True),
+            "precipitation": _number(columns["precipitation_sum"][i], "daily.precipitation_sum", optional=True),
+            "wind_speed_max": _number(columns["wind_speed_10m_max"][i], "daily.wind_speed_10m_max",
+                                      optional=True),
+            "wind_direction": _number(columns["wind_direction_10m_dominant"][i],
+                                      "daily.wind_direction_10m_dominant", optional=True),
+            "pressure": _number(columns["pressure_msl_mean"][i], "daily.pressure_msl_mean", optional=True),
+        }
+        for i in range(len(dates))
+    ]
+    return _forecast("open-meteo", latitude, longitude, zone, current_out, daily_out)
+
+
+def _forecast(source: str, latitude: float, longitude: float, zone: Optional[str],
+              current: Dict[str, Any], daily: List[Dict[str, Any]]) -> Dict[str, Any]:
     return {
-        "source": "open-meteo",
+        "source": source,
         "fetched_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "latitude": latitude,
         "longitude": longitude,
-        "timezone": payload.get("timezone") if isinstance(payload.get("timezone"), str) else None,
+        "timezone": zone,
         "units": dict(UNITS),
-        "current": {
-            "time": _text(current.get("time"), "current.time"),
-            "temperature": _number(current.get("temperature_2m"), "current.temperature_2m"),
-            "wind_speed": _number(current.get("wind_speed_10m"), "current.wind_speed_10m"),
-            "wind_direction": _number(current.get("wind_direction_10m"), "current.wind_direction_10m"),
-            "pressure": _number(current.get("pressure_msl"), "current.pressure_msl"),
-            "weather_code": _number(current.get("weather_code"), "current.weather_code", optional=True),
-        },
-        # Pojedinacne dnevne vrednosti mogu biti null (Open-Meteo ih nema za svaki dan); obradjuje ih prikaz/ocena.
-        "daily": [
-            {
-                "date": _text(dates[i], "daily.time"),
-                "weather_code": _number(columns["weather_code"][i], "daily.weather_code", optional=True),
-                "temperature_min": _number(columns["temperature_2m_min"][i], "daily.temperature_2m_min",
-                                           optional=True),
-                "temperature_max": _number(columns["temperature_2m_max"][i], "daily.temperature_2m_max",
-                                           optional=True),
-                "precipitation": _number(columns["precipitation_sum"][i], "daily.precipitation_sum", optional=True),
-                "wind_speed_max": _number(columns["wind_speed_10m_max"][i], "daily.wind_speed_10m_max",
-                                          optional=True),
-                "wind_direction": _number(columns["wind_direction_10m_dominant"][i],
-                                          "daily.wind_direction_10m_dominant", optional=True),
-                "pressure": _number(columns["pressure_msl_mean"][i], "daily.pressure_msl_mean", optional=True),
-            }
-            for i in range(len(dates))
-        ],
+        "current": current,
+        "daily": daily,
     }
 
 
