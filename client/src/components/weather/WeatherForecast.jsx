@@ -4,6 +4,11 @@ import { formatDay } from "../../services/locations";
 
 const POLL_MS = 2000;
 const MAX_POLL_ATTEMPTS = 15;
+// Obe usluge traze navodjenje izvora.
+const SOURCES = {
+  "open-meteo": { name: "Open-Meteo", url: "https://open-meteo.com" },
+  "met-norway": { name: "MET Norway", url: "https://api.met.no" },
+};
 const DIRECTIONS = ["severa", "severoistoka", "istoka", "jugoistoka", "juga", "jugozapada", "zapada", "severozapada"];
 
 function windDirection(degrees) {
@@ -133,6 +138,11 @@ export default function WeatherForecast({ locationId }) {
               );
             })}
           </div>
+          {SOURCES[forecast.source] && (
+            <p className="field-hint">
+              Izvor podataka: <a href={SOURCES[forecast.source].url} target="_blank" rel="noreferrer">{SOURCES[forecast.source].name}</a> (CC BY 4.0).
+            </p>
+          )}
           {forecast.fetched_at && (
             <p className="field-hint">
               Podatak preuzet {new Date(forecast.fetched_at).toLocaleString("sr-Latn-RS")}.

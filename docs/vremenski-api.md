@@ -4,6 +4,17 @@ Prognozu preuzima **iskljucivo engine** (`engine/app/weather/`), sa javnog API-j
 [Open-Meteo](https://open-meteo.com/en/docs) koji ne trazi kljuc. Klijent u pregledacu nikad ne zove API direktno.
 Ocena povoljnosti se racuna u worker-u #33. Ruta i prikaz prognoze za lokaciju su u #34.
 
+## Rezervni izvor: MET Norway
+
+Ako Open-Meteo ne da prognozu (npr. HTTP 429 sa deljene Render adrese), engine pita
+[MET Norway Locationforecast](https://api.met.no/weatherapi/locationforecast/2.0/documentation) (bez kljuca).
+Oblik rezultata je isti, a `source` je `met-norway` i klijent ga prikazuje uz prognozu.
+
+- Uslovi koriscenja traze `User-Agent` sa kontaktom (`metno.USER_AGENT`) i navodjenje izvora (CC BY 4.0).
+- Dnevne vrednosti racuna engine iz satnih, po danima u `WEATHER_FALLBACK_TIMEZONE`; za danas ulaze samo
+  preostali sati. `weather_code` je `null`.
+- Rezerva ima svoj circuit breaker (`circuit:met-no:*`). Ako ne uspe ni ona, vazi fallback iz kesa.
+
 ## Upotreba
 
 Aplikacija (ruta, ocena) koristi prognozu **kroz kes** (vidi [Kes i fallback](#kes-i-fallback)):
@@ -122,6 +133,8 @@ breaker ne blokira prognozu: poziv ide ka API-ju (uz timeout), a problem se upis
 | Promenljiva                    | Podrazumevano                            | Opseg     |
 |--------------------------------|------------------------------------------|-----------|
 | `WEATHER_API_URL`              | `https://api.open-meteo.com/v1/forecast` |           |
+| `WEATHER_FALLBACK_URL`         | MET Norway `compact`                     | `off` iskljucuje |
+| `WEATHER_FALLBACK_TIMEZONE`    | `Europe/Belgrade`                        |           |
 | `WEATHER_TIMEOUT_SECONDS`      | `5`                                      | 0.5 - 60  |
 | `WEATHER_FORECAST_DAYS`        | `5`                                      | 3 - 5     |
 | `WEATHER_CB_FAILURE_THRESHOLD` | `3`                                      | 1 - 100   |
