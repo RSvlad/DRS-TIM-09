@@ -7,7 +7,7 @@ Oznake (nocni ribolov, besplatno, pogodno za decu, potrebna dozvola) su obicne b
 from ..extensions import db
 
 # Dozvoljene vrednosti (cuvaju se kao tekst, proveru radi validacija u ruti).
-WATER_TYPES = ("reka", "jezero", "kanal", "akumulacija", "bara", "more")
+WATER_TYPES = ("reka", "jezero", "kanal", "akumulacija", "bara", "sljuncara", "more")
 SEASONS = ("prolece", "leto", "jesen", "zima", "cela_godina")
 TIMES_OF_DAY = ("jutro", "dan", "vece", "noc", "ceo_dan")
 DIFFICULTIES = ("pocetnik", "srednji", "napredni")

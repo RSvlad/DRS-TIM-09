@@ -45,6 +45,7 @@ export const WATER_TYPES = [
   { value: "kanal", label: "Kanal" },
   { value: "akumulacija", label: "Akumulacija" },
   { value: "bara", label: "Bara" },
+  { value: "sljuncara", label: "Sljuncara" },
   { value: "more", label: "More" },
 ];
 
