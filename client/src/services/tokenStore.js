@@ -1,4 +1,4 @@
-// Jedino mesto koje zna gde se cuvaju token i korisnik. Ostatak aplikacije koristi AuthContext.
+// Jedino mesto koje zna gde se čuvaju token i korisnik. Ostatak aplikacije koristi AuthContext.
 const TOKEN_KEY = "ribolov.token";
 const USER_KEY = "ribolov.user";
 

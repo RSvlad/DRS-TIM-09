@@ -3,7 +3,7 @@ import { Link, Navigate, useLocation } from "react-router-dom";
 import api from "../services/api";
 import { useAuth } from "../hooks/useAuth";
 
-/** Stranica na koju se korisnik vraca nakon prijave: ona koju je trazio, inace pocetna. */
+/** Stranica na koju se korisnik vraća nakon prijave: ona koju je tražio, inace početna. */
 function destinationFrom(location) {
   const from = location.state && location.state.from;
   if (!from || from.pathname === "/login") return "/";
@@ -18,7 +18,7 @@ export default function LoginPage() {
   const [formError, setFormError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // Vec prijavljen (ili tek prijavljen): AuthContext je postavio sesiju, pa se ide na odrediste.
+  // Već prijavljen (ili tek prijavljen): AuthContext je postavio sesiju, pa se ide na odrediste.
   if (isAuthenticated) return <Navigate to={destinationFrom(location)} replace />;
 
   const handleChange = (event) => {

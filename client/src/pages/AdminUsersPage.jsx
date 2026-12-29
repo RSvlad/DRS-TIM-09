@@ -12,7 +12,7 @@ function formatDate(iso) {
   return iso ? new Date(iso).toLocaleDateString("sr-Latn-RS") : "";
 }
 
-/** Strana, uloga i pretraga su u adresi (?page=2&role=autor&q=...), pa rade nazad/napred i osvezavanje. */
+/** Strana, uloga i pretraga su u adresi (?page=2&role=autor&q=...), pa rade nazad/napred i osvežavanje. */
 function readParams(searchParams) {
   const page = Number.parseInt(searchParams.get("page"), 10);
   const role = searchParams.get("role") || "";
@@ -23,10 +23,10 @@ function readParams(searchParams) {
   };
 }
 
-/** Zasto nalog ne moze da se obrise (isto pravilo kao u engine-u), ili null ako moze. */
+/** Zasto nalog ne može da se obriše (isto pravilo kao u engine-u), ili null ako može. */
 function deleteBlockedReason(user, me) {
-  if (user.id === me.id) return "Ne mozete obrisati sopstveni nalog.";
-  if (user.role === ROLES.ADMINISTRATOR) return "Nalog administratora ne moze da se obrise.";
+  if (user.id === me.id) return "Ne možete obrisati sopstveni nalog.";
+  if (user.role === ROLES.ADMINISTRATOR) return "Nalog administratora ne može da se obriše.";
   return null;
 }
 
@@ -51,17 +51,17 @@ function ConfirmDeleteDialog({ user, busy, error, onCancel, onConfirm }) {
         <>
           <h2 id="delete-title">Brisanje naloga</h2>
           <p>
-            Da li ste sigurni da zelite da obrisete nalog korisnika{" "}
-            <strong>{user.first_name} {user.last_name}</strong> ({user.email})?
+            Da li ste sigurni da želite da obrišete nalog korisnika{" "}
+            <strong>{user.first_name} {user.last_name}</strong> (<span data-no-translate>{user.email}</span>)?
           </p>
-          <p className="field-hint">Brisu se i svi podaci ovog korisnika. Ova akcija ne moze da se opozove.</p>
+          <p className="field-hint">Brišu se i svi podaci ovog korisnika. Ova akcija ne može da se opozove.</p>
           {error && <p className="form-error" role="alert">{error}</p>}
           <div className="dialog-actions">
             <button type="button" className="button-secondary" onClick={onCancel} disabled={busy} autoFocus>
-              Otkazi
+              Otkaži
             </button>
             <button type="button" className="button-danger" onClick={onConfirm} disabled={busy}>
-              {busy ? "Brisanje..." : "Obrisi nalog"}
+              {busy ? "Brisanje..." : "Obriši nalog"}
             </button>
           </div>
         </>
@@ -163,8 +163,8 @@ export default function AdminUsersPage() {
       load();
     } catch (err) {
       if (err.status === 404) {
-        // Vec obrisan (npr. drugi administrator): samo osvezi listu.
-        toast.info("Nalog je vec obrisan.");
+        // Već obrisan (npr. drugi administrator): samo osveži listu.
+        toast.info("Nalog je već obrisan.");
         setToDelete(null);
         load();
       } else if (err.status !== 401) {
@@ -201,25 +201,25 @@ export default function AdminUsersPage() {
           </select>
         </div>
         <div className="admin-filter-actions">
-          <button type="submit">Pretrazi</button>
-          {filtered && <button type="button" className="button-secondary" onClick={handleClear}>Ponisti</button>}
+          <button type="submit">Pretraži</button>
+          {filtered && <button type="button" className="button-secondary" onClick={handleClear}>Poništi</button>}
         </div>
       </form>
 
       {loadError && (
         <div>
           <p className="form-error" role="alert">{loadError}</p>
-          <button type="button" onClick={load}>Pokusaj ponovo</button>
+          <button type="button" onClick={load}>Pokušaj ponovo</button>
         </div>
       )}
 
-      {!loadError && !data && <p>Ucitavanje...</p>}
+      {!loadError && !data && <p>Učitavanje...</p>}
 
       {!loadError && data && (
         <>
           <p className="admin-count" aria-live="polite">
             {data.total === 0
-              ? (filtered ? "Nema korisnika koji odgovaraju pretrazi." : "Nema korisnika.")
+              ? (filtered ? "Nema korisnika koji odgovaraju pretraži." : "Nema korisnika.")
               : `Ukupno korisnika: ${data.total}`}
           </p>
 
@@ -253,7 +253,7 @@ export default function AdminUsersPage() {
                             {u.id === me.id && <span className="badge">vi</span>}
                           </span>
                         </td>
-                        <td className="table-email">{u.email}</td>
+                        <td className="table-email" data-no-translate>{u.email}</td>
                         <td>{ROLE_LABELS[u.role] || u.role}</td>
                         <td>{formatDate(u.created_at)}</td>
                         <td className="table-actions">
@@ -264,9 +264,9 @@ export default function AdminUsersPage() {
                               type="button"
                               className="button-danger button-small"
                               onClick={() => openDelete(u)}
-                              aria-label={`Obrisi nalog ${u.first_name} ${u.last_name}`}
+                              aria-label={`Obriši nalog ${u.first_name} ${u.last_name}`}
                             >
-                              Obrisi
+                              Obriši
                             </button>
                           )}
                         </td>
@@ -295,7 +295,7 @@ export default function AdminUsersPage() {
                 onClick={() => updateParams({ page: page + 1 })}
                 disabled={page >= data.pages || loading}
               >
-                Sledeca
+                Sledeća
               </button>
             </nav>
           )}

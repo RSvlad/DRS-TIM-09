@@ -4,7 +4,7 @@ import { formatDay } from "../../services/locations";
 
 const POLL_MS = 2000;
 const MAX_POLL_ATTEMPTS = 15;
-// Obe usluge traze navodjenje izvora.
+// Obe usluge traže navodjenje izvora.
 const SOURCES = {
   "open-meteo": { name: "Open-Meteo", url: "https://open-meteo.com" },
   "met-norway": { name: "MET Norway", url: "https://api.met.no" },
@@ -31,7 +31,7 @@ function ScoreSummary({ item }) {
   );
 }
 
-/** Prognoza i ocena lokacije. API i worker greske ostaju unutar ove kartice. */
+/** Prognoza i ocena lokacije. API i worker greške ostaju unutar ove kartice. */
 export default function WeatherForecast({ locationId }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
@@ -92,14 +92,14 @@ export default function WeatherForecast({ locationId }) {
   return (
     <section className="card weather-forecast" aria-labelledby="weather-title">
       <h2 id="weather-title">Prognoza</h2>
-      {error && <p role="alert">{error} <button type="button" onClick={retry}>Pokusaj ponovo</button></p>}
-      {!data && !error && <p>Ucitavanje prognoze...</p>}
+      {error && <p role="alert">{error} <button type="button" onClick={retry}>Pokušaj ponovo</button></p>}
+      {!data && !error && <p>Učitavanje prognoze...</p>}
       {data && !data.available && (
-        <p role="status">{data.message || "Prognoza trenutno nije dostupna."} <button type="button" onClick={retry}>Pokusaj ponovo</button></p>
+        <p role="status">{data.message || "Prognoza trenutno nije dostupna."} <button type="button" onClick={retry}>Pokušaj ponovo</button></p>
       )}
       {data?.available && (
         <>
-          {data.stale && <p className="weather-stale" role="status">{data.message || "Podatak mozda nije aktuelan."}</p>}
+          {data.stale && <p className="weather-stale" role="status">{data.message || "Podatak možda nije aktuelan."}</p>}
           <dl className="location-facts">
             <dt>Trenutna temperatura</dt>
             <dd>{metric(forecast.current.temperature, forecast.units.temperature)}</dd>
@@ -109,10 +109,10 @@ export default function WeatherForecast({ locationId }) {
             <dd>{metric(forecast.current.pressure, forecast.units.pressure)}</dd>
           </dl>
 
-          <section className="weather-score" aria-label="Danasnja ocena ribolova">
-            <h3>Danasnja ocena povoljnosti</h3>
+          <section className="weather-score" aria-label="Današnja ocena ribolova">
+            <h3>Današnja ocena povoljnosti</h3>
             {data.score_status === "queued" || data.score_status === "running" ? (
-              <p>Ocena se izracunava...</p>
+              <p>Ocena se izračunava...</p>
             ) : data.score_status === "unavailable" ? (
               <p role="status">{data.score_message || "Ocena ribolova trenutno nije dostupna."}</p>
             ) : (
@@ -132,7 +132,7 @@ export default function WeatherForecast({ locationId }) {
                   <p>Vetar: {metric(day.wind_speed_max, forecast.units.wind_speed)}, {windDirection(day.wind_direction)}</p>
                   <p>Pritisak: {metric(day.pressure, forecast.units.pressure)}</p>
                   {score ? <ScoreSummary item={score} /> : ["queued", "running"].includes(data.score_status)
-                    ? <p>Ocena se izracunava...</p>
+                    ? <p>Ocena se izračunava...</p>
                     : <ScoreSummary item={null} />}
                 </article>
               );

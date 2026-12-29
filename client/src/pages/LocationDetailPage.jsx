@@ -23,7 +23,7 @@ function formatDate(iso) {
 
 /**
  * Stranica lokacije. Redosled: zaglavlje, osnovni podaci, prognoza, ulovi (komponente eksercine su samostalne:
- * same dohvataju podatke i same prikazuju ucitavanje i gresku), pa ocene, omiljene i komentari (#21-#23).
+ * same dohvataju podatke i same prikazuju učitavanje i grešku), pa ocene, omiljene i komentari (#21-#23).
  */
 export default function LocationDetailPage() {
   const { id } = useParams();
@@ -59,7 +59,7 @@ export default function LocationDetailPage() {
     load();
   }, [load]);
 
-  // Da li je lokacija moja omiljena, cita se posebno: detalj je javan, pa to ne sadrzi. Odgovor nosi i svez broj.
+  // Da li je lokacija moja omiljena, čita se posebno: detalj je javan, pa to ne sadrži. Odgovor nosi i svež broj.
   const userId = user ? user.id : null;
   useEffect(() => {
     setIsFavorite(null);
@@ -75,7 +75,7 @@ export default function LocationDetailPage() {
             current && String(current.id) === String(id) ? { ...current, favorites_count: data.favorites_count } : current);
         }
       })
-      // Srce ostaje onemoguceno, uz poruku i dugme za ponovni pokusaj; ostatak stranice radi.
+      // Srce ostaje onemogućeno, uz poruku i dugme za ponovni pokušaj; ostatak stranice radi.
       .catch((err) => { if (!cancelled && err.status !== 401) setFavoriteFailed(true); });
     return () => { cancelled = true; };
   }, [id, userId, favoriteAttempt]);
@@ -91,7 +91,7 @@ export default function LocationDetailPage() {
       navigate("/locations", { replace: true });
     } catch (err) {
       if (err.status === 404) {
-        toast.info("Lokacija je vec obrisana.");
+        toast.info("Lokacija je već obrisana.");
         navigate("/locations", { replace: true });
       } else if (err.status !== 401) {
         setDeleteError(err.message);
@@ -107,21 +107,21 @@ export default function LocationDetailPage() {
         <p className="form-error" role="alert">
           {error.status === 404 ? "Lokacija ne postoji." : error.message}
         </p>
-        {error.status !== 404 && <button type="button" onClick={() => { retryFavorite(); load(); }}>Pokusaj ponovo</button>}{" "}
+        {error.status !== 404 && <button type="button" onClick={() => { retryFavorite(); load(); }}>Pokušaj ponovo</button>}{" "}
         <Link to="/locations">Nazad na lokacije</Link>
       </section>
     );
   }
-  if (!location) return <p>Ucitavanje...</p>;
+  if (!location) return <p>Učitavanje...</p>;
 
   const isOwner = Boolean(user) && user.id === location.author.id;
-  // Posle davanja ili brisanja ocene zaglavlje dobija novi prosek bez ponovnog ucitavanja lokacije.
-  // Odgovor za drugu lokaciju (korisnik je otisao dok se ocena cuvala) ili za vec ucitanu novu ne sme da je dira.
+  // Posle davanja ili brisanja ocene zaglavlje dobija novi prosek bez ponovnog učitavanja lokacije.
+  // Odgovor za drugu lokaciju (korisnik je otisao dok se ocena čuvala) ili za već ucitanu novu ne sme da je dira.
   const handleRatingChange = (ratedId, { average_rating: average, rating_count: count }) =>
     setLocation((current) =>
       current && current.id === ratedId ? { ...current, average_rating: average, rating_count: count } : current
     );
-  // Odgovor za drugu lokaciju (korisnik je otisao dok se cuvalo) ne sme da dira trenutnu.
+  // Odgovor za drugu lokaciju (korisnik je otisao dok se čuvalo) ne sme da dira trenutnu.
   const handleFavoriteChange = (changedId, body) => {
     if (String(changedId) !== String(idRef.current)) return;
     setIsFavorite(body.is_favorite);
@@ -157,7 +157,7 @@ export default function LocationDetailPage() {
             {user && favoriteFailed && (
               <span className="field-hint" role="status">
                 Omiljene trenutno nisu dostupne.{" "}
-                <button type="button" className="button-secondary button-small" onClick={retryFavorite}>Pokusaj ponovo</button>
+                <button type="button" className="button-secondary button-small" onClick={retryFavorite}>Pokušaj ponovo</button>
               </span>
             )}
             <FollowButton locationId={location.id} />
@@ -165,7 +165,7 @@ export default function LocationDetailPage() {
               <>
                 <Link to={`/locations/${location.id}/edit`} className="button-link">Izmeni</Link>
                 <button type="button" className="button-danger" onClick={() => { setDeleteError(null); setConfirmDelete(true); }}>
-                  Obrisi
+                  Obriši
                 </button>
               </>
             )}
@@ -177,12 +177,12 @@ export default function LocationDetailPage() {
         <h2 id="facts-title">Osnovni podaci</h2>
         <dl className="location-facts">
           <dt>Tip vode</dt><dd>{waterTypeLabel(location.water_type)}</dd>
-          <dt>Tezina</dt><dd>{difficultyLabel(location.difficulty)}</dd>
+          <dt>Težina</dt><dd>{difficultyLabel(location.difficulty)}</dd>
           <dt>Ciljna riba</dt><dd>{speciesNames(location.species)}</dd>
           <dt>Sezona</dt><dd>{optionLabel(SEASONS, location.season)}</dd>
           <dt>Doba dana</dt><dd>{optionLabel(TIMES_OF_DAY, location.time_of_day)}</dd>
           <dt>Trajanje</dt><dd>{formatHours(location.trip_duration_hours)}</dd>
-          <dt>Preporuceno ribolovaca</dt><dd>{location.recommended_anglers}</dd>
+          <dt>Preporučeno ribolovaca</dt><dd>{location.recommended_anglers}</dd>
           <dt>Koordinate</dt>
           <dd>
             {formatCoordinates(latitude, longitude)}{" "}
@@ -205,15 +205,15 @@ export default function LocationDetailPage() {
       <ConfirmDialog
         open={confirmDelete}
         title="Brisanje lokacije"
-        confirmLabel="Obrisi lokaciju"
+        confirmLabel="Obriši lokaciju"
         busyLabel="Brisanje..."
         busy={deleting}
         error={deleteError}
         onCancel={() => { if (!deleting) setConfirmDelete(false); }}
         onConfirm={handleDelete}
       >
-        <p>Da li ste sigurni da zelite da obrisete lokaciju <strong>{location.name}</strong>?</p>
-        <p className="field-hint">Lokacija sa zabelezenim ulovima ne moze da se obrise. U suprotnom se brise i njena slika.</p>
+        <p>Da li ste sigurni da želite da obrišete lokaciju <strong>{location.name}</strong>?</p>
+        <p className="field-hint">Lokacija sa zabeleženim ulovima ne može da se obriše. U suprotnom se briše i njena slika.</p>
       </ConfirmDialog>
     </section>
   );

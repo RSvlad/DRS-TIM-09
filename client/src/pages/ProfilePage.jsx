@@ -43,7 +43,7 @@ function validateForm(form, passwords) {
   return errors;
 }
 
-/** Podaci koji se prikazuju u zaglavlju i cuvaju uz sesiju (kao `public_user` u engine-u). */
+/** Podaci koji se prikazuju u zaglavlju i čuvaju uz sesiju (kao `public_user` u engine-u). */
 function publicPart(user) {
   const { id, first_name, last_name, email, role, image_url } = user;
   return { id, first_name, last_name, email, role, image_url };
@@ -68,7 +68,7 @@ function ProfileImage({ user, onChange }) {
 
   const handleFile = async (event) => {
     const file = event.target.files[0];
-    event.target.value = ""; // ista slika moze ponovo da se izabere posle greske
+    event.target.value = ""; // ista slika može ponovo da se izabere posle greške
     if (!file) return;
 
     const message = check.imageFile(file, { types: IMAGE_TYPES, maxMb: MAX_IMAGE_MB });
@@ -81,7 +81,7 @@ function ProfileImage({ user, onChange }) {
     try {
       const { data } = await api.put("/users/me/image", body);
       onChange(data.user);
-      toast.success("Slika profila je sacuvana.");
+      toast.success("Slika profila je sačuvana.");
     } catch (err) {
       setError(err.details?.file || err.message);
     } finally {
@@ -121,14 +121,14 @@ function ProfileImage({ user, onChange }) {
           aria-describedby="profile-image-hint"
         />
         <button type="button" onClick={() => inputRef.current.click()} disabled={busy}>
-          {busy ? "Cuvanje..." : src ? "Promeni sliku" : "Dodaj sliku"}
+          {busy ? "Čuvanje..." : src ? "Promeni sliku" : "Dodaj sliku"}
         </button>
         {src && (
           <button type="button" className="button-secondary" onClick={handleRemove} disabled={busy}>
             Ukloni sliku
           </button>
         )}
-        <p className="field-hint" id="profile-image-hint">JPEG, PNG, GIF ili WebP, najvise {MAX_IMAGE_MB} MB.</p>
+        <p className="field-hint" id="profile-image-hint">JPEG, PNG, GIF ili WebP, najviše {MAX_IMAGE_MB} MB.</p>
         {error && <p className="field-error" role="alert">{error}</p>}
       </div>
     </div>
@@ -171,12 +171,12 @@ export default function ProfilePage() {
       <section>
         <h1>Profil</h1>
         <p className="form-error" role="alert">{loadError}</p>
-        <button type="button" onClick={load}>Pokusaj ponovo</button>
+        <button type="button" onClick={load}>Pokušaj ponovo</button>
       </section>
     );
   }
   if (!profile || !form) {
-    return <section><h1>Profil</h1><p>Ucitavanje...</p></section>;
+    return <section><h1>Profil</h1><p>Učitavanje...</p></section>;
   }
 
   const handleChange = (event) => {
@@ -216,7 +216,7 @@ export default function ProfilePage() {
       applyProfile(data.user);
       setForm(formFromUser(data.user));
       setPasswords(EMPTY_PASSWORDS);
-      toast.success(body.new_password ? "Profil i lozinka su sacuvani." : "Profil je sacuvan.");
+      toast.success(body.new_password ? "Profil i lozinka su sačuvani." : "Profil je sačuvan.");
     } catch (err) {
       if (err.details) {
         setFieldErrors(err.details); // 422 i 409 (zauzet imejl): poruke po polju
@@ -249,7 +249,7 @@ export default function ProfilePage() {
       {profile.role === ROLES.RIBOLOVAC && <AuthorRequest onRoleChanged={load} />}
 
       <form className="card" onSubmit={handleSubmit} noValidate>
-        <h2>Licni podaci</h2>
+        <h2>Lični podaci</h2>
         {formError && <p className="form-error" role="alert">{formError}</p>}
 
         <div className="field-row">
@@ -266,7 +266,7 @@ export default function ProfilePage() {
         </FormField>
 
         <div className="field-row">
-          <FormField name="birth_date" label="Datum rodjenja" error={fieldErrors.birth_date}>
+          <FormField name="birth_date" label="Datum rođenja" error={fieldErrors.birth_date}>
             {(props) => (
               <input {...props} {...bind} type="date" autoComplete="bday" min={check.oldestBirthIso()} max={check.todayIso()} value={form.birth_date} />
             )}
@@ -281,7 +281,7 @@ export default function ProfilePage() {
           </FormField>
         </div>
 
-        <FormField name="country" label="Drzava" error={fieldErrors.country}>
+        <FormField name="country" label="Država" error={fieldErrors.country}>
           {(props) => <input {...props} {...bind} type="text" autoComplete="country-name" value={form.country} />}
         </FormField>
 
@@ -320,7 +320,7 @@ export default function ProfilePage() {
           </div>
         </fieldset>
 
-        <button type="submit" disabled={submitting}>{submitting ? "Cuvanje..." : "Sacuvaj izmene"}</button>
+        <button type="submit" disabled={submitting}>{submitting ? "Čuvanje..." : "Sačuvaj izmene"}</button>
       </form>
     </section>
   );

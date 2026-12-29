@@ -16,7 +16,7 @@ function CatchDetails({ item }) {
       <div className="location-card-body">
         <strong>{item.species.name}</strong>
         <p>{formatWeight(item.weight_kg)} · {formatLength(item.length_cm)} · {formatDay(item.caught_on)}</p>
-        <p>Zabelezio: {item.user.first_name} {item.user.last_name}</p>
+        <p>Zabeležio: {item.user.first_name} {item.user.last_name}</p>
       </div>
     </article>
   );
@@ -57,12 +57,12 @@ export default function LocationCatches({ locationId }) {
     <section className="card" aria-labelledby="location-catches-title">
       <h2 id="location-catches-title">Ulovi</h2>
       <h3>Rekordni ulov</h3>
-      {recordState === "loading" && <p>Ucitavanje rekorda...</p>}
-      {recordState === "error" && <p role="alert">Rekord trenutno nije dostupan. <button type="button" onClick={refresh}>Pokusaj ponovo</button></p>}
-      {recordState === "ready" && (record ? <CatchDetails item={record} /> : <p>Jos nema zabelezenih ulova.</p>)}
+      {recordState === "loading" && <p>Učitavanje rekorda...</p>}
+      {recordState === "error" && <p role="alert">Rekord trenutno nije dostupan. <button type="button" onClick={refresh}>Pokušaj ponovo</button></p>}
+      {recordState === "ready" && (record ? <CatchDetails item={record} /> : <p>Još nema zabeleženih ulova.</p>)}
       <h3>Lista ulova</h3>
-      {listState === "loading" && <p>Ucitavanje ulova...</p>}
-      {listState === "error" && <p role="alert">Lista trenutno nije dostupna. <button type="button" onClick={refresh}>Pokusaj ponovo</button></p>}
+      {listState === "loading" && <p>Učitavanje ulova...</p>}
+      {listState === "error" && <p role="alert">Lista trenutno nije dostupna. <button type="button" onClick={refresh}>Pokušaj ponovo</button></p>}
       {listState === "ready" && list && (
         <>
           {list.items.length === 0 ? <p>Na ovoj strani nema ulova.</p> : (
@@ -72,15 +72,15 @@ export default function LocationCatches({ locationId }) {
             <nav className="pagination" aria-label="Strane ulova">
               <button type="button" disabled={page <= 1} onClick={() => setPage(page - 1)}>Prethodna</button>
               <span>Strana {page} od {pages}</span>
-              <button type="button" disabled={page >= pages} onClick={() => setPage(page + 1)}>Sledeca</button>
+              <button type="button" disabled={page >= pages} onClick={() => setPage(page + 1)}>Sledeća</button>
             </nav>
           )}
         </>
       )}
       {(role === ROLES.RIBOLOVAC || role === ROLES.AUTOR) && (
         <>
-          <h3>Zabelezi ulov na ovoj lokaciji</h3>
-          <CatchEntryForm locationId={locationId} onCreated={() => { toast.success("Ulov je zabelezen."); refresh(); }} />
+          <h3>Zabeleži ulov na ovoj lokaciji</h3>
+          <CatchEntryForm locationId={locationId} onCreated={() => { toast.success("Ulov je zabeležen."); refresh(); }} />
           <p><Link to="/ulovi">Moj dnevnik ulova</Link></p>
         </>
       )}

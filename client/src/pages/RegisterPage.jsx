@@ -125,7 +125,7 @@ export default function RegisterPage() {
         </FormField>
 
         <div className="field-row">
-          <FormField name="birth_date" label="Datum rodjenja" error={fieldErrors.birth_date}>
+          <FormField name="birth_date" label="Datum rođenja" error={fieldErrors.birth_date}>
             {(props) => (
               <input {...props} {...bind} type="date" autoComplete="bday" min={check.oldestBirthIso()} max={check.todayIso()} value={form.birth_date} />
             )}
@@ -140,7 +140,7 @@ export default function RegisterPage() {
           </FormField>
         </div>
 
-        <FormField name="country" label="Drzava" error={fieldErrors.country}>
+        <FormField name="country" label="Država" error={fieldErrors.country}>
           {(props) => <input {...props} {...bind} type="text" autoComplete="country-name" value={form.country} />}
         </FormField>
 
@@ -155,7 +155,7 @@ export default function RegisterPage() {
 
         <button type="submit" disabled={submitting}>{submitting ? "Registracija..." : "Registruj se"}</button>
       </form>
-      <p className="auth-alt">Vec imate nalog? <Link to="/login">Prijavite se</Link></p>
+      <p className="auth-alt">Već imate nalog? <Link to="/login">Prijavite se</Link></p>
     </section>
   );
 }

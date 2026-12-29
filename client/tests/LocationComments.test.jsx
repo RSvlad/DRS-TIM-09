@@ -61,47 +61,47 @@ describe("lista komentara", () => {
 
   it("bez komentara to kaze", async () => {
     renderComments();
-    expect(await screen.findByText("Jos nema komentara.")).toBeTruthy();
+    expect(await screen.findByText("Još nema komentara.")).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Komentari" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Prikazi jos komentara" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Prikaži još komentara" })).toBeNull();
   });
 
-  it("dugme 'Prikazi jos' dodaje sledecu stranu ispod i nestaje na poslednjoj", async () => {
+  it("dugme 'Prikaži još' dodaje sledeću stranu ispod i nestaje na poslednjoj", async () => {
     api.get
       .mockResolvedValueOnce(pageOf([comment(3), comment(2)], { page: 1, pages: 2, total: 3 }))
       .mockResolvedValueOnce(pageOf([comment(1)], { page: 2, pages: 2, total: 3 }));
     const user = userEvent.setup();
     renderComments();
-    await user.click(await screen.findByRole("button", { name: "Prikazi jos komentara" }));
+    await user.click(await screen.findByRole("button", { name: "Prikaži još komentara" }));
 
     expect(await screen.findByRole("heading", { name: "Naslov 1" })).toBeTruthy();
     expect(api.get).toHaveBeenLastCalledWith(URL, { params: { page: 2, per_page: 10 } });
     expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Naslov 3", "Naslov 2", "Naslov 1"]);
-    expect(screen.queryByRole("button", { name: "Prikazi jos komentara" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Prikaži još komentara" })).toBeNull();
   });
 
-  it("komentar koji je stigao i na sledecoj strani se ne duplira", async () => {
+  it("komentar koji je stigao i na sledećoj strani se ne duplira", async () => {
     api.get
       .mockResolvedValueOnce(pageOf([comment(3), comment(2)], { page: 1, pages: 2, total: 3 }))
       .mockResolvedValueOnce(pageOf([comment(2), comment(1)], { page: 2, pages: 2, total: 3 }));
     const user = userEvent.setup();
     renderComments();
-    await user.click(await screen.findByRole("button", { name: "Prikazi jos komentara" }));
+    await user.click(await screen.findByRole("button", { name: "Prikaži još komentara" }));
     await screen.findByRole("heading", { name: "Naslov 1" });
     expect(screen.getAllByRole("heading", { name: "Naslov 2" })).toHaveLength(1);
   });
 
-  it("greska pri ucitavanju se prikazuje i moze da se ponovi", async () => {
+  it("greška pri učitavanju se prikazuje i može da se ponovi", async () => {
     api.get.mockRejectedValueOnce({ status: 500, message: "Server ne radi." }).mockResolvedValueOnce(pageOf([comment(1)]));
     const user = userEvent.setup();
     renderComments();
     expect((await screen.findByRole("alert")).textContent).toContain("Server ne radi.");
-    await user.click(screen.getByRole("button", { name: "Pokusaj ponovo" }));
+    await user.click(screen.getByRole("button", { name: "Pokušaj ponovo" }));
     expect(await screen.findByRole("heading", { name: "Naslov 1" })).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("druga lokacija ucitava svoje komentare, a ne dodaje na stare", async () => {
+  it("druga lokacija učitava svoje komentare, a ne dodaje na stare", async () => {
     api.get.mockResolvedValueOnce(pageOf([comment(1)])).mockResolvedValueOnce(pageOf([comment(8, { location_id: 8 })]));
     const element = (id) => (
       <MemoryRouter>
@@ -124,14 +124,14 @@ describe("forma za komentar", () => {
     expect(screen.queryByLabelText("Naslov")).toBeNull();
   });
 
-  it("prazna polja se ne salju", async () => {
+  it("prazna polja se ne šalju", async () => {
     auth.user = { id: 99 };
     const user = userEvent.setup();
     renderComments();
     await user.click(await screen.findByRole("button", { name: "Objavi komentar" }));
 
     expect(screen.getAllByText("Polje je obavezno.")).toHaveLength(2);
-    expect(screen.getByRole("alert").textContent).toBe("Ispravite oznacena polja.");
+    expect(screen.getByRole("alert").textContent).toBe("Ispravite označena polja.");
     expect(api.post).not.toHaveBeenCalled();
   });
 
@@ -145,7 +145,7 @@ describe("forma za komentar", () => {
     expect(api.post).not.toHaveBeenCalled();
   });
 
-  it("slika pogresnog formata se odbija pre slanja", async () => {
+  it("slika pogrešnog formata se odbija pre slanja", async () => {
     auth.user = { id: 99 };
     const user = userEvent.setup({ applyAccept: false });
     renderComments();
@@ -158,7 +158,7 @@ describe("forma za komentar", () => {
     expect(api.post).not.toHaveBeenCalled();
   });
 
-  it("objava salje ociscen tekst, stavlja komentar na vrh i prazni formu", async () => {
+  it("objava šalje ociscen tekst, stavlja komentar na vrh i prazni formu", async () => {
     auth.user = { id: 99 };
     api.get.mockResolvedValue(pageOf([comment(1)]));
     api.post.mockResolvedValue({ data: { comment: comment(2, { title: "Novi", text: "Moj tekst" }) } });
@@ -177,7 +177,7 @@ describe("forma za komentar", () => {
     expect(toast.success).toHaveBeenCalledWith("Komentar je objavljen.");
   });
 
-  it("slika ulova se salje posle komentara i prikazuje u listi", async () => {
+  it("slika ulova se šalje posle komentara i prikazuje u listi", async () => {
     auth.user = { id: 99 };
     api.post.mockResolvedValue({ data: { comment: comment(2) } });
     api.put.mockResolvedValue({ data: { comment: comment(2, { image_url: "/uploads/4" }) } });
@@ -206,25 +206,25 @@ describe("forma za komentar", () => {
     await user.click(screen.getByRole("button", { name: "Objavi komentar" }));
 
     expect(await screen.findByRole("heading", { name: "Naslov 2" })).toBeTruthy();
-    expect(toast.error).toHaveBeenCalledWith("Komentar je sacuvan, ali slika nije: Slika je prevelika.");
+    expect(toast.error).toHaveBeenCalledWith("Komentar je sačuvan, ali slika nije: Slika je prevelika.");
     expect(screen.queryByRole("img")).toBeNull();
   });
 
-  it("greske validacije sa servera se prikazuju uz polja, a uneto ostaje", async () => {
+  it("greške validacije sa servera se prikazuju uz polja, a uneto ostaje", async () => {
     auth.user = { id: 99 };
-    api.post.mockRejectedValue({ status: 422, message: "Uneti podaci nisu ispravni.", details: { text: "Vrednost sadrzi nedozvoljen znak." } });
+    api.post.mockRejectedValue({ status: 422, message: "Uneti podaci nisu ispravni.", details: { text: "Vrednost sadrži nedozvoljen znak." } });
     const user = userEvent.setup();
     renderComments();
     await screen.findByLabelText("Naslov");
     await fill(user, "Naslov", "Tekst");
     await user.click(screen.getByRole("button", { name: "Objavi komentar" }));
 
-    expect(await screen.findByText("Vrednost sadrzi nedozvoljen znak.")).toBeTruthy();
+    expect(await screen.findByText("Vrednost sadrži nedozvoljen znak.")).toBeTruthy();
     expect(screen.getByLabelText("Naslov").value).toBe("Naslov");
     expect(screen.queryByRole("heading", { name: "Naslov" })).toBeNull();
   });
 
-  it("opsta greska pri slanju se prikazuje i dugme se vraca", async () => {
+  it("opsta greška pri slanju se prikazuje i dugme se vraća", async () => {
     auth.user = { id: 99 };
     api.post.mockRejectedValue({ status: 404, message: "Lokacija ne postoji." });
     const user = userEvent.setup();
@@ -238,7 +238,7 @@ describe("forma za komentar", () => {
     expect(screen.getByRole("button", { name: "Objavi komentar" }).disabled).toBe(false);
   });
 
-  it("dugme je onemoguceno dok traje slanje, pa nema duplog komentara", async () => {
+  it("dugme je onemogućeno dok traje slanje, pa nema duplog komentara", async () => {
     auth.user = { id: 99 };
     let finish;
     api.post.mockReturnValue(new Promise((resolve) => { finish = resolve; }));

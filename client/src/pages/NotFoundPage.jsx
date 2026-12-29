@@ -5,7 +5,7 @@ export default function NotFoundPage() {
     <section>
       <h1>Stranica ne postoji</h1>
       <p>Adresa koju ste uneli nije ispravna.</p>
-      <Link to="/">Nazad na pocetnu</Link>
+      <Link to="/">Nazad na početnu</Link>
     </section>
   );
 }

@@ -21,7 +21,7 @@ export function ToastProvider({ children }) {
     [dismiss]
   );
 
-  // Stabilan objekat: moze se bezbedno koristiti u zavisnostima efekata.
+  // Stabilan objekat: može se bezbedno koristiti u zavisnostima efekata.
   const toast = useMemo(
     () => ({
       success: (message) => show("success", message),
@@ -38,7 +38,7 @@ export function ToastProvider({ children }) {
         {toasts.map((t) => (
           <div key={t.id} className={`toast toast-${t.type}`}>
             <span>{t.message}</span>
-            <button type="button" aria-label="Zatvori obavestenje" onClick={() => dismiss(t.id)}>
+            <button type="button" aria-label="Zatvori obaveštenje" onClick={() => dismiss(t.id)}>
               ×
             </button>
           </div>

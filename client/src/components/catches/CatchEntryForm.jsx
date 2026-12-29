@@ -25,7 +25,7 @@ export default function CatchEntryForm({ locationId, onCreated }) {
     for (const field of ["weight_kg", "length_cm"]) {
       if (!Number.isFinite(Number(form[field])) || Number(form[field]) <= 0) next[field] = "Unesite pozitivan broj.";
     }
-    if (!form.caught_at || form.caught_at > todayIso()) next.caught_at = "Unesite datum koji nije u buducnosti.";
+    if (!form.caught_at || form.caught_at > todayIso()) next.caught_at = "Unesite datum koji nije u budućnosti.";
     setErrors(next);
     if (Object.keys(next).length) return;
     setBusy(true);
@@ -40,7 +40,7 @@ export default function CatchEntryForm({ locationId, onCreated }) {
       setForm(emptyForm());
       onCreated();
     } catch (err) {
-      setErrors({ ...err.details, general: err.message || "Ulov nije sacuvan." });
+      setErrors({ ...err.details, general: err.message || "Ulov nije sačuvan." });
     } finally {
       setBusy(false);
     }
@@ -48,7 +48,7 @@ export default function CatchEntryForm({ locationId, onCreated }) {
 
   return (
     <form onSubmit={submit} noValidate>
-      {speciesError && <p role="alert">Vrste riba nisu dostupne. <button type="button" onClick={retry}>Pokusaj ponovo</button></p>}
+      {speciesError && <p role="alert">Vrste riba nisu dostupne. <button type="button" onClick={retry}>Pokušaj ponovo</button></p>}
       <FormField name="catch-species" label="Vrsta ribe" error={errors.species_id}>
         {(props) => (
           <select {...props} name="species_id" value={form.species_id} onChange={change}>
@@ -58,8 +58,8 @@ export default function CatchEntryForm({ locationId, onCreated }) {
         )}
       </FormField>
       {[
-        ["weight_kg", "Tezina (kg)"],
-        ["length_cm", "Duzina (cm)"],
+        ["weight_kg", "Težina (kg)"],
+        ["length_cm", "Dužina (cm)"],
       ].map(([name, label]) => (
         <FormField key={name} name={`catch-${name}`} label={label} error={errors[name]}>
           {(props) => <input {...props} name={name} type="number" min="0" step="any" value={form[name]} onChange={change} />}
@@ -69,7 +69,7 @@ export default function CatchEntryForm({ locationId, onCreated }) {
         {(props) => <input {...props} name="caught_at" type="date" max={todayIso()} value={form.caught_at} onChange={change} />}
       </FormField>
       {errors.general && <p role="alert">{errors.general}</p>}
-      <button type="submit" disabled={busy || Boolean(speciesError)}>{busy ? "Cuvanje..." : "Zabelezi ulov"}</button>
+      <button type="submit" disabled={busy || Boolean(speciesError)}>{busy ? "Čuvanje..." : "Zabeleži ulov"}</button>
     </form>
   );
 }

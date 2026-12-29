@@ -4,8 +4,8 @@ import { useAuth } from "./useAuth";
 
 /**
  * Id-jevi omiljenih lokacija prijavljenog korisnika (#22), da kartice u listi znaju koje srce je popunjeno
- * bez poziva po kartici. `ids` je Set, a dok se ucitava (ili ako ucitavanje nije uspelo) null.
- * `setFavorite(locationId, isFavorite)` uskladjuje Set posle dodavanja ili uklanjanja, a `retry` ponovo ucitava posle greske.
+ * bez poziva po kartici. `ids` je Set, a dok se učitava (ili ako učitavanje nije uspelo) null.
+ * `setFavorite(locationId, isFavorite)` uskladjuje Set posle dodavanja ili uklanjanja, a `retry` ponovo učitava posle greške.
  */
 export function useFavoriteIds() {
   const { user } = useAuth();

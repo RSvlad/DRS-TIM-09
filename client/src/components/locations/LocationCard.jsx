@@ -6,7 +6,7 @@ import LocationTags from "./LocationTags";
 import RatingSummary from "./RatingSummary";
 
 /**
- * Kartica lokacije u listi (stavka iz GET /locations). `isFavorite` (true, false ili null dok se ucitava) i
+ * Kartica lokacije u listi (stavka iz GET /locations). `isFavorite` (true, false ili null dok se učitava) i
  * `onFavoriteChange` dolaze sa stranice koja zna koje su lokacije omiljene (#22).
  */
 export default function LocationCard({ location, isFavorite = false, onFavoriteChange }) {
@@ -24,7 +24,7 @@ export default function LocationCard({ location, isFavorite = false, onFavoriteC
       </Link>
       <div className="location-card-body">
         <h2><Link to={url}>{name}</Link></h2>
-        <p className="location-card-meta">{waterTypeLabel(waterType)} · Tezina: {difficultyLabel(difficulty).toLowerCase()}</p>
+        <p className="location-card-meta">{waterTypeLabel(waterType)} · Težina: {difficultyLabel(difficulty).toLowerCase()}</p>
         <p className="location-card-rating">
           <RatingSummary average={location.average_rating} count={location.rating_count} />
         </p>

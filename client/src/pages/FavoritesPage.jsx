@@ -24,7 +24,7 @@ export default function FavoritesPage() {
     try {
       const { data: body } = await api.get("/locations/favorites", { params: { page, per_page: PER_PAGE } });
       if (id !== requestId.current) return;
-      // Strana je prazna (uklonjena je poslednja omiljena na njoj ili je adresa upisana rucno): idi na poslednju.
+      // Strana je prazna (uklonjena je poslednja omiljena na njoj ili je adresa upisana ručno): idi na poslednju.
       if (body.items.length === 0 && page > 1 && body.pages > 0) {
         setSearchParams(body.pages > 1 ? { page: String(body.pages) } : {}, { replace: true });
         return;
@@ -38,12 +38,12 @@ export default function FavoritesPage() {
     }
   }, [page, setSearchParams]);
 
-  // `reloads` ponovo pokrece ucitavanje najnovijim `load` (sa trenutnom stranom), a ne onim iz trenutka klika.
+  // `reloads` ponovo pokreće učitavanje najnovijim `load` (sa trenutnom stranom), a ne onim iz trenutka klika.
   useEffect(() => {
     load();
   }, [load, reloads]);
 
-  // Odlazak sa stranice ponistava zahtev u toku: zakasneli odgovor ne sme da menja adresu (`setSearchParams`).
+  // Odlazak sa stranice poništava zahtev u toku: zakasneli odgovor ne sme da menja adresu (`setSearchParams`).
   useEffect(() => () => { requestId.current += 1; }, []);
 
   // Ukloni se samo kad je lokacija prestala da bude omiljena; promena broja se vidi odmah.
@@ -70,18 +70,18 @@ export default function FavoritesPage() {
       {loadError && (
         <div>
           <p className="form-error" role="alert">{loadError}</p>
-          <button type="button" onClick={load}>Pokusaj ponovo</button>
+          <button type="button" onClick={load}>Pokušaj ponovo</button>
         </div>
       )}
 
-      {!loadError && !data && <p>Ucitavanje...</p>}
+      {!loadError && !data && <p>Učitavanje...</p>}
 
       {!loadError && data && (
         <>
           {data.total === 0 ? (
             <p>
-              Nemate omiljenih lokacija. <Link to="/locations">Pregledajte lokacije</Link> i oznacite srcem one koje
-              vam se svidjaju.
+              Nemate omiljenih lokacija. <Link to="/locations">Pregledajte lokacije</Link> i označite srcem one koje
+              vam se sviđaju.
             </p>
           ) : (
             <p className="admin-count" aria-live="polite">Ukupno omiljenih: {data.total}</p>
@@ -117,7 +117,7 @@ export default function FavoritesPage() {
                 onClick={() => goToPage(page + 1)}
                 disabled={page >= data.pages || loading}
               >
-                Sledeca
+                Sledeća
               </button>
             </nav>
           )}

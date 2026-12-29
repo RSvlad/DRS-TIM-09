@@ -21,11 +21,11 @@ beforeEach(() => {
   toast.error.mockClear();
 });
 
-describe("pracenje lokacije", () => {
+describe("praćenje lokacije", () => {
   it("nudi prijavu neprijavljenom korisniku", () => {
     auth.user = null;
     renderFollow();
-    expect(screen.getByRole("link", { name: "Prijavi se za pracenje" }).getAttribute("href")).toBe("/login");
+    expect(screen.getByRole("link", { name: "Prijavi se za praćenje" }).getAttribute("href")).toBe("/login");
     expect(api.get).not.toHaveBeenCalled();
   });
 
@@ -48,35 +48,35 @@ describe("pracenje lokacije", () => {
 
   it("zadrzava stanje ako izmena ne uspe", async () => {
     api.get.mockResolvedValue({ data: { following: true } });
-    api.delete.mockRejectedValue({ message: "Greska" });
+    api.delete.mockRejectedValue({ message: "Greška" });
     const user = userEvent.setup();
     renderFollow();
     await user.click(await screen.findByRole("button", { name: "Otprati" }));
     expect(await screen.findByRole("button", { name: "Otprati" })).toBeTruthy();
-    expect(toast.error).toHaveBeenCalledWith("Greska");
+    expect(toast.error).toHaveBeenCalledWith("Greška");
   });
 
-  it("omogucava ponovno ucitavanje posle greske", async () => {
+  it("omogućava ponovno učitavanje posle greške", async () => {
     api.get.mockRejectedValueOnce({ message: "Server nije dostupan" });
     const user = userEvent.setup();
     renderFollow();
     expect(await screen.findByRole("alert")).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Pokusaj ponovo" }));
+    await user.click(screen.getByRole("button", { name: "Pokušaj ponovo" }));
     expect(await screen.findByRole("button", { name: "Prati" })).toBeTruthy();
   });
 
-  it("nudi prijavu kada ucitavanje vrati 401", async () => {
+  it("nudi prijavu kada učitavanje vrati 401", async () => {
     api.get.mockRejectedValueOnce({ status: 401, message: "Prijava je potrebna." });
     renderFollow();
-    expect((await screen.findByRole("link", { name: "Prijavi se za pracenje" })).getAttribute("href")).toBe("/login");
-    expect(screen.queryByRole("button", { name: "Ucitavanje..." })).toBeNull();
+    expect((await screen.findByRole("link", { name: "Prijavi se za praćenje" })).getAttribute("href")).toBe("/login");
+    expect(screen.queryByRole("button", { name: "Učitavanje..." })).toBeNull();
   });
 
-  it("nudi prijavu kada promena pracenja vrati 401", async () => {
+  it("nudi prijavu kada promena praćenja vrati 401", async () => {
     api.post.mockRejectedValueOnce({ status: 401, message: "Prijava je potrebna." });
     const user = userEvent.setup();
     renderFollow();
     await user.click(await screen.findByRole("button", { name: "Prati" }));
-    expect(await screen.findByRole("link", { name: "Prijavi se za pracenje" })).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "Prijavi se za praćenje" })).toBeTruthy();
   });
 });

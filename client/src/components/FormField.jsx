@@ -1,5 +1,5 @@
 /**
- * Polje forme sa labelom, pomocnim tekstom i porukom greske (povezani preko aria-describedby).
+ * Polje forme sa labelom, pomoćnim tekstom i porukom greške (povezani preko aria-describedby).
  *
  *   <FormField name="email" label="Imejl" error={errors.email}>
  *     {(props) => <input {...props} type="email" value={form.email} onChange={onChange} />}

@@ -36,7 +36,7 @@ beforeEach(() => {
   Object.values(toast).forEach((fn) => fn.mockReset());
 });
 
-describe("pomocne funkcije za ocene", () => {
+describe("pomoćne funkcije za ocene", () => {
   it("prosek ima jednu decimalu sa zarezom", () => {
     expect(formatRating(4.67)).toBe("4,7");
     expect(formatRating(5)).toBe("5,0");
@@ -45,15 +45,15 @@ describe("pomocne funkcije za ocene", () => {
   it.each([
     [0, "0 ocena"], [1, "1 ocena"], [2, "2 ocene"], [4, "4 ocene"], [5, "5 ocena"], [11, "11 ocena"],
     [12, "12 ocena"], [14, "14 ocena"], [21, "21 ocena"], [22, "22 ocene"], [111, "111 ocena"], [102, "102 ocene"],
-  ])("broj ocena %i se pise '%s'", (count, label) => {
+  ])("broj ocena %i se piše '%s'", (count, label) => {
     expect(ratingCountLabel(count)).toBe(label);
   });
 });
 
 describe("prikaz proseka", () => {
-  it("bez ocena pise da ih jos nema", () => {
+  it("bez ocena piše da ih još nema", () => {
     render(<RatingSummary average={null} count={0} />);
-    expect(screen.getByText("Jos nema ocena")).toBeTruthy();
+    expect(screen.getByText("Još nema ocena")).toBeTruthy();
   });
 
   it("nepoznat broj ocena ne prikazuje nista (nije isto sto i nula ocena)", () => {
@@ -61,9 +61,9 @@ describe("prikaz proseka", () => {
     expect(container.textContent).toBe("");
   });
 
-  it("sa ocenama cita prosek i broj ocena", () => {
+  it("sa ocenama čita prosek i broj ocena", () => {
     render(<RatingSummary average={4.5} count={2} />);
-    expect(screen.getByLabelText("Prosecna ocena 4,5 od 5, 2 ocene")).toBeTruthy();
+    expect(screen.getByLabelText("Prosečna ocena 4,5 od 5, 2 ocene")).toBeTruthy();
   });
 
   it("kartica lokacije prikazuje prosek", () => {
@@ -72,7 +72,7 @@ describe("prikaz proseka", () => {
         <LocationCard location={{ ...location, average_rating: 3.25, rating_count: 4 }} />
       </MemoryRouter>
     );
-    expect(screen.getByLabelText("Prosecna ocena 3,3 od 5, 4 ocene")).toBeTruthy();
+    expect(screen.getByLabelText("Prosečna ocena 3,3 od 5, 4 ocene")).toBeTruthy();
   });
 
   it("kartica lokacije bez ocena to kaze", () => {
@@ -81,7 +81,7 @@ describe("prikaz proseka", () => {
         <LocationCard location={location} />
       </MemoryRouter>
     );
-    expect(screen.getByText("Jos nema ocena")).toBeTruthy();
+    expect(screen.getByText("Još nema ocena")).toBeTruthy();
   });
 });
 
@@ -93,10 +93,10 @@ describe("ocenjivanje lokacije", () => {
     expect(api.get).not.toHaveBeenCalled();
   });
 
-  it("autor ne moze da oceni sopstvenu lokaciju", () => {
+  it("autor ne može da oceni sopstvenu lokaciju", () => {
     auth.user = { id: 3 }; // autor lokacije iz fixtures
     renderRating();
-    expect(screen.getByText("Ne mozete da ocenite sopstvenu lokaciju.")).toBeTruthy();
+    expect(screen.getByText("Ne možete da ocenite sopstvenu lokaciju.")).toBeTruthy();
     expect(screen.queryByRole("button")).toBeNull();
     expect(api.get).not.toHaveBeenCalled();
   });
@@ -119,7 +119,7 @@ describe("ocenjivanje lokacije", () => {
     expect(screen.queryByRole("button", { name: "Ukloni ocenu" })).toBeNull();
   });
 
-  it("klik na zvezdicu salje ocenu i javlja novi prosek", async () => {
+  it("klik na zvezdicu šalje ocenu i javlja novi prosek", async () => {
     auth.user = { id: 99 };
     api.put.mockResolvedValue(myRating(5));
     const user = userEvent.setup();
@@ -129,10 +129,10 @@ describe("ocenjivanje lokacije", () => {
     expect(api.put).toHaveBeenCalledWith(URL, { value: 5 });
     expect(await screen.findByText("Vasa ocena: 5 od 5")).toBeTruthy();
     expect(onSummaryChange).toHaveBeenCalledWith(7, { average_rating: 4, rating_count: 2, my_rating: 5 });
-    expect(toast.success).toHaveBeenCalledWith("Ocena je sacuvana.");
+    expect(toast.success).toHaveBeenCalledWith("Ocena je sačuvana.");
   });
 
-  it("klik na vec izabranu ocenu ne salje nista", async () => {
+  it("klik na već izabranu ocenu ne šalje nista", async () => {
     auth.user = { id: 99 };
     api.get.mockResolvedValue(myRating(4));
     const user = userEvent.setup();
@@ -141,7 +141,7 @@ describe("ocenjivanje lokacije", () => {
     expect(api.put).not.toHaveBeenCalled();
   });
 
-  it("greska pri slanju ostavlja staru ocenu i prikazuje poruku", async () => {
+  it("greška pri slanju ostavlja staru ocenu i prikazuje poruku", async () => {
     auth.user = { id: 99 };
     api.get.mockResolvedValue(myRating(2));
     api.put.mockRejectedValue({ status: 422, message: "Ocena nije ispravna." });
@@ -151,17 +151,17 @@ describe("ocenjivanje lokacije", () => {
 
     expect((await screen.findByRole("alert")).textContent).toBe("Ocena nije ispravna.");
     expect(screen.getByText("Vasa ocena: 2 od 5")).toBeTruthy();
-    expect(onSummaryChange).toHaveBeenCalledTimes(1); // samo pocetno citanje, neuspelo slanje ne menja prosek
+    expect(onSummaryChange).toHaveBeenCalledTimes(1); // samo pocetno čitanje, neuspelo slanje ne menja prosek
   });
 
-  it("greska pri ucitavanju ocene se prikazuje", async () => {
+  it("greška pri učitavanju ocene se prikazuje", async () => {
     auth.user = { id: 99 };
     api.get.mockRejectedValue({ status: 500, message: "Server ne radi." });
     renderRating();
     expect((await screen.findByRole("alert")).textContent).toBe("Server ne radi.");
   });
 
-  it("ukloni ocenu brise je i osvezava prosek", async () => {
+  it("ukloni ocenu briše je i osvežava prosek", async () => {
     auth.user = { id: 99 };
     api.get.mockResolvedValueOnce(myRating(4)).mockResolvedValueOnce(noRating);
     const user = userEvent.setup();
@@ -175,7 +175,7 @@ describe("ocenjivanje lokacije", () => {
     expect(toast.success).toHaveBeenCalledWith("Ocena je uklonjena.");
   });
 
-  it("ocena koja je vec obrisana (404) se samo osvezi", async () => {
+  it("ocena koja je već obrisana (404) se samo osveži", async () => {
     auth.user = { id: 99 };
     api.get.mockResolvedValueOnce(myRating(4)).mockResolvedValueOnce(noRating);
     api.delete.mockRejectedValue({ status: 404, message: "Niste ocenili ovu lokaciju." });
@@ -187,14 +187,14 @@ describe("ocenjivanje lokacije", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("pocetno citanje javlja svez prosek stranici", async () => {
+  it("pocetno čitanje javlja svež prosek stranici", async () => {
     auth.user = { id: 99 };
     api.get.mockResolvedValue({ data: { average_rating: 3.5, rating_count: 6, my_rating: null } });
     renderRating();
     await waitFor(() => expect(onSummaryChange).toHaveBeenCalledWith(7, { average_rating: 3.5, rating_count: 6, my_rating: null }));
   });
 
-  it("zakasneli pocetni GET ne prepisuje novu ocenu", async () => {
+  it("zakasneli početni GET ne prepisuje novu ocenu", async () => {
     auth.user = { id: 99 };
     let finishGet;
     api.get.mockReturnValue(new Promise((resolve) => { finishGet = resolve; }));
@@ -209,7 +209,7 @@ describe("ocenjivanje lokacije", () => {
     expect(onSummaryChange).toHaveBeenCalledTimes(1); // samo ono posle slanja
   });
 
-  it("ocena koja se zavrsi posle prelaska na drugu lokaciju je ne dira", async () => {
+  it("ocena koja se završi posle prelaska na drugu lokaciju je ne dira", async () => {
     auth.user = { id: 99 };
     let finishPut;
     api.put.mockReturnValue(new Promise((resolve) => { finishPut = resolve; }));
@@ -234,7 +234,7 @@ describe("ocenjivanje lokacije", () => {
     expect(toast.success).not.toHaveBeenCalled();
   });
 
-  it("uspesno brisanje se javlja i kad osvezavanje proseka padne", async () => {
+  it("uspešno brisanje se javlja i kad osvežavanje proseka padne", async () => {
     auth.user = { id: 99 };
     api.get.mockResolvedValueOnce(myRating(4)).mockRejectedValueOnce({ status: 500, message: "Server ne radi." });
     const user = userEvent.setup();
@@ -243,8 +243,8 @@ describe("ocenjivanje lokacije", () => {
 
     expect(await screen.findByText("Niste ocenili ovu lokaciju.")).toBeTruthy();
     expect(toast.success).toHaveBeenCalledWith("Ocena je uklonjena.");
-    expect((await screen.findByRole("alert")).textContent).toContain("prosek nije osvezen");
-    expect(onSummaryChange).toHaveBeenCalledTimes(1); // samo pocetno citanje
+    expect((await screen.findByRole("alert")).textContent).toContain("prosek nije osvežen");
+    expect(onSummaryChange).toHaveBeenCalledTimes(1); // samo pocetno čitanje
   });
 
   it("zvezdice su onemogucene dok traje slanje", async () => {

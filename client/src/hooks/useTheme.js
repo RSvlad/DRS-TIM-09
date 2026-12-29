@@ -8,7 +8,7 @@ function readTheme() {
 
 /**
  * const { theme, toggleTheme } = useTheme(); tema se postavlja kao data-theme na <html>.
- * U localStorage se upisuje samo kada korisnik klikne, ne pri ucitavanju.
+ * U localStorage se upisuje samo kada korisnik klikne, ne pri učitavanju.
  */
 export function useTheme() {
   const [theme, setTheme] = useState(readTheme);
@@ -23,7 +23,7 @@ export function useTheme() {
     try {
       localStorage.setItem(STORAGE_KEY, next);
     } catch {
-      // localStorage nedostupan (npr. privatni rezim): tema vazi samo do osvezavanja.
+      // localStorage nedostupan (npr. privatni režim): tema vazi samo do osvežavanja.
     }
   }, [theme]);
 

@@ -34,28 +34,28 @@ beforeEach(() => {
 });
 
 describe("forma lokacije", () => {
-  it("prazna forma se ne salje", async () => {
+  it("prazna forma se ne šalje", async () => {
     const user = userEvent.setup();
     renderAt("/locations/new");
     await user.click(screen.getByRole("button", { name: "Napravi lokaciju" }));
-    expect(screen.getByText("Ispravite oznacena polja.")).toBeTruthy();
+    expect(screen.getByText("Ispravite označena polja.")).toBeTruthy();
     expect(api.post).not.toHaveBeenCalled();
   });
 
-  it("izmena salje brojeve, a ne tekst", async () => {
+  it("izmena šalje brojeve, a ne tekst", async () => {
     const user = userEvent.setup();
     renderAt("/locations/7/edit");
-    const latitude = await screen.findByLabelText("Geografska sirina");
+    const latitude = await screen.findByLabelText("Geografska širina");
     await user.clear(latitude);
     await user.type(latitude, "45,5");
-    await user.click(screen.getByRole("button", { name: "Sacuvaj izmene" }));
+    await user.click(screen.getByRole("button", { name: "Sačuvaj izmene" }));
     expect(api.put).toHaveBeenCalledWith("/locations/7", expect.objectContaining({
       latitude: 45.5, trip_duration_hours: 6, species_ids: [1],
     }));
     expect(await screen.findByText("detalj")).toBeTruthy();
   });
 
-  it("neuspela slika ne ponistava sacuvane podatke", async () => {
+  it("neuspela slika ne poništava sačuvane podatke", async () => {
     api.put.mockImplementation(async (url) => {
       if (url.endsWith("/image")) throw new Error("prevelika");
       return { data: { location } };
@@ -63,7 +63,7 @@ describe("forma lokacije", () => {
     const user = userEvent.setup();
     renderAt("/locations/7/edit");
     await user.upload(await screen.findByLabelText("Slika"), new File(["x"], "a.png", { type: "image/png" }));
-    await user.click(screen.getByRole("button", { name: "Sacuvaj izmene" }));
+    await user.click(screen.getByRole("button", { name: "Sačuvaj izmene" }));
     expect(await screen.findByText("detalj")).toBeTruthy();
     expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("prevelika"));
   });
@@ -71,6 +71,6 @@ describe("forma lokacije", () => {
   it("tudju lokaciju ne daje da se menja", async () => {
     auth.user = { id: 99 };
     renderAt("/locations/7/edit");
-    expect(await screen.findByText("Samo autor lokacije moze da je menja.")).toBeTruthy();
+    expect(await screen.findByText("Samo autor lokacije može da je menja.")).toBeTruthy();
   });
 });

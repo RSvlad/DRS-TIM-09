@@ -4,9 +4,9 @@ import { useAuth } from "../../hooks/useAuth";
 import { useToast } from "../../hooks/useToast";
 
 /**
- * Srce za omiljene lokacije (#22). Stanje (`isFavorite`) i broj (`count`) dolaze od roditelja; ovde se samo salje
+ * Srce za omiljene lokacije (#22). Stanje (`isFavorite`) i broj (`count`) dolaze od roditelja; ovde se samo šalje
  * PUT/DELETE, a novo stanje se javlja kroz `onChange(locationId, {is_favorite, favorites_count})`.
- * `isFavorite` null znaci da se stanje jos ucitava: dugme je onemoguceno.
+ * `isFavorite` null znaci da se stanje još učitava: dugme je onemogućeno.
  * Neprijavljen korisnik vidi samo broj (omiljene se dodaju samo uz prijavu).
  */
 export default function FavoriteButton({ locationId, isFavorite, count, onChange }) {
@@ -41,16 +41,16 @@ export default function FavoriteButton({ locationId, isFavorite, count, onChange
       if (isFavorite) {
         await api.delete(url);
         try {
-          ({ data: body } = await api.get(url)); // brisanje ne vraca telo, pa se broj cita ponovo
+          ({ data: body } = await api.get(url)); // brisanje ne vraća telo, pa se broj čita ponovo
         } catch {
-          body = { is_favorite: false, favorites_count: Math.max(0, total - 1) }; // uklonjeno je, samo broj nije svez
+          body = { is_favorite: false, favorites_count: Math.max(0, total - 1) }; // uklonjeno je, samo broj nije svež
         }
       } else {
         ({ data: body } = await api.put(url));
       }
       onChange?.(locationId, body);
     } catch (err) {
-      if (err.status === 404) toast.info("Lokacija vise ne postoji.");
+      if (err.status === 404) toast.info("Lokacija više ne postoji.");
       else if (err.status !== 401) toast.error(err.message);
     } finally {
       if (mounted.current) setBusy(false);

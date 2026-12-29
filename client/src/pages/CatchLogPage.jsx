@@ -15,7 +15,7 @@ function catchDate(value) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(value))) {
     return "Datum mora biti u formatu GGGG-MM-DD.";
   }
-  if (value > todayIso()) return "Datum ne moze biti u buducnosti.";
+  if (value > todayIso()) return "Datum ne može biti u budućnosti.";
   return null;
 }
 
@@ -50,14 +50,14 @@ function CatchCard({ item, onEdit, onDelete }) {
         <p><Link to={`/locations/${item.location.id}`}>{item.location.name}</Link></p>
         <div className="location-actions">
           <button type="button" className="button-secondary" onClick={() => onEdit(item)}>Izmeni</button>
-          <button type="button" className="button-danger" onClick={() => onDelete(item)}>Obrisi</button>
+          <button type="button" className="button-danger" onClick={() => onDelete(item)}>Obriši</button>
         </div>
       </div>
     </article>
   );
 }
 
-/** Dnevnik ulova prijavljenog ribolovca/autora: forma za unos i lista licnih zapisa. */
+/** Dnevnik ulova prijavljenog ribolovca/autora: forma za unos i lista ličnih zapisa. */
 export default function CatchLogPage() {
   const toast = useToast();
   const { species, error: speciesError, retry: retrySpecies } = useSpecies();
@@ -177,7 +177,7 @@ export default function CatchLogPage() {
         try {
           await api.put(`/catches/${data.catch.id}/image`, body);
         } catch (err) {
-          // Zapis ulova je uspesan; zadrzi ga u formi da se upload moze ponoviti bez duplikata.
+          // Zapis ulova je uspešan; zadrzi ga u formi da se upload može ponoviti bez duplikata.
           editingRef.current = true;
           dateChangedByUser.current = true;
           setEditing(data.catch);
@@ -185,11 +185,11 @@ export default function CatchLogPage() {
             ? current.map((item) => item.id === data.catch.id ? data.catch : item)
             : [data.catch, ...current].slice(0, 20));
           if (!editing) setPage(1);
-          toast.error(`Ulov je sacuvan, ali slika nije: ${err.message}`);
+          toast.error(`Ulov je sačuvan, ali slika nije: ${err.message}`);
           return;
         }
       }
-      toast.success(editing ? "Ulov je izmenjen." : "Ulov je sacuvan.");
+      toast.success(editing ? "Ulov je izmenjen." : "Ulov je sačuvan.");
       resetForm();
       if (page === 1) await load();
       else setPage(1);
@@ -242,7 +242,7 @@ export default function CatchLogPage() {
       {pageError && <p className="form-error" role="alert">{pageError}</p>}
 
       <section className="auth-card auth-card-wide catch-form" aria-labelledby="catch-form-title">
-        <h2 id="catch-form-title">{editing ? "Izmena ulova" : "Zabelezi ulov"}</h2>
+        <h2 id="catch-form-title">{editing ? "Izmena ulova" : "Zabeleži ulov"}</h2>
         <form onSubmit={handleSubmit} noValidate>
           <div className="field-row">
             <FormField {...field("species_id")} label="Vrsta ribe">
@@ -265,19 +265,19 @@ export default function CatchLogPage() {
               )}
             </FormField>
           </div>
-          <FormField name="location-search" label="Pretrazi lokaciju" hint="Unesi deo naziva; ulov mozes vezati za bilo koju lokaciju.">
+          <FormField name="location-search" label="Pretraži lokaciju" hint="Unesi deo naziva; ulov možeš vezati za bilo koju lokaciju.">
             {(props) => <input {...props} type="search" value={locationQuery} onChange={(event) => {
               setLocationQuery(event.target.value);
               setForm((current) => ({ ...current, location_id: "" }));
               setErrors((current) => ({ ...current, location_id: undefined }));
             }} />}
           </FormField>
-          {speciesError && <p className="field-error" role="alert">{speciesError} <button type="button" className="button-small" onClick={retrySpecies}>Pokusaj ponovo</button></p>}
+          {speciesError && <p className="field-error" role="alert">{speciesError} <button type="button" className="button-small" onClick={retrySpecies}>Pokušaj ponovo</button></p>}
           <div className="field-row">
-            <FormField {...field("weight_kg")} label="Tezina (kg)">
+            <FormField {...field("weight_kg")} label="Težina (kg)">
               {(props) => <input {...props} type="text" inputMode="decimal" value={form.weight_kg} onChange={setField} />}
             </FormField>
-            <FormField {...field("length_cm")} label="Duzina (cm)">
+            <FormField {...field("length_cm")} label="Dužina (cm)">
               {(props) => <input {...props} type="text" inputMode="decimal" value={form.length_cm} onChange={setField} />}
             </FormField>
           </div>
@@ -288,7 +288,7 @@ export default function CatchLogPage() {
                 setField(event);
               }} />}
             </FormField>
-            <FormField {...field("image")} label="Slika (opciono)" hint={`JPEG, PNG, GIF ili WebP, najvise ${MAX_IMAGE_MB} MB.`}>
+            <FormField {...field("image")} label="Slika (opciono)" hint={`JPEG, PNG, GIF ili WebP, najviše ${MAX_IMAGE_MB} MB.`}>
               {(props) => <input {...props} type="file" accept={IMAGE_TYPES.join(",")} onChange={(event) => {
                 setImage(event.target.files[0] || null);
                 setErrors((current) => ({ ...current, image: undefined }));
@@ -297,21 +297,21 @@ export default function CatchLogPage() {
           </div>
           {editing?.image_url && <p className="catch-image-controls"><img className="catch-image-preview" src={assetUrl(editing.image_url)} alt="Trenutna slika ulova" /> <button type="button" className="button-secondary" onClick={removeImage}>Ukloni sliku</button></p>}
           <div className="location-actions">
-            <button type="submit" disabled={busy || Boolean(speciesError)}>{busy ? "Cuvanje..." : editing ? "Sacuvaj izmene" : "Sacuvaj ulov"}</button>
-            {editing && <button type="button" className="button-secondary" onClick={resetForm} disabled={busy}>Otkazi izmenu</button>}
+            <button type="submit" disabled={busy || Boolean(speciesError)}>{busy ? "Čuvanje..." : editing ? "Sačuvaj izmene" : "Sačuvaj ulov"}</button>
+            {editing && <button type="button" className="button-secondary" onClick={resetForm} disabled={busy}>Otkaži izmenu</button>}
           </div>
         </form>
       </section>
 
-      <h2>Zabelezani ulovi</h2>
-      {loading ? <p>Ucitavanje ulova...</p> : items.length ? (
+      <h2>Zabeležani ulovi</h2>
+      {loading ? <p>Učitavanje ulova...</p> : items.length ? (
         <div className="location-grid">{items.map((item) => <CatchCard key={item.id} item={item} onEdit={beginEdit} onDelete={removeCatch} />)}</div>
-      ) : <p>Jos nemas zabelezenih ulova.</p>}
+      ) : <p>Još nemas zabeleženih ulova.</p>}
       {pagination.pages > 1 && (
         <nav className="pagination" aria-label="Stranice ulova">
           <button type="button" className="button-secondary" disabled={page <= 1 || loading} onClick={() => setPage((current) => current - 1)}>Prethodna</button>
           <span>Strana {pagination.page} od {pagination.pages} · ukupno {pagination.total}</span>
-          <button type="button" className="button-secondary" disabled={page >= pagination.pages || loading} onClick={() => setPage((current) => current + 1)}>Sledeca</button>
+          <button type="button" className="button-secondary" disabled={page >= pagination.pages || loading} onClick={() => setPage((current) => current + 1)}>Sledeća</button>
         </nav>
       )}
     </section>

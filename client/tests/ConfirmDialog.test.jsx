@@ -6,7 +6,7 @@ const renderDialog = (props) => {
   const onCancel = vi.fn();
   const view = render(
     <ConfirmDialog
-      open title="Brisanje" confirmLabel="Obrisi" busyLabel="Brisanje..." onCancel={onCancel} onConfirm={() => {}}
+      open title="Brisanje" confirmLabel="Obriši" busyLabel="Brisanje..." onCancel={onCancel} onConfirm={() => {}}
       {...props}
     >
       <p>Da li ste sigurni?</p>
@@ -15,7 +15,7 @@ const renderDialog = (props) => {
   return { ...view, onCancel, dialog: view.container.querySelector("dialog") };
 };
 
-// Browser zatvori <dialog> sam (jsdom ne salje `close`, pa se salje rucno).
+// Browser zatvori <dialog> sam (jsdom ne šalje `close`, pa se šalje ručno).
 const closeByBrowser = (dialog) => {
   dialog.open = false;
   fireEvent(dialog, new Event("close"));
@@ -44,12 +44,12 @@ describe("ConfirmDialog", () => {
     const { dialog, onCancel, rerender } = renderDialog();
     rerender(
       <ConfirmDialog
-        open={false} title="Brisanje" confirmLabel="Obrisi" busyLabel="Brisanje..." onCancel={onCancel}
+        open={false} title="Brisanje" confirmLabel="Obriši" busyLabel="Brisanje..." onCancel={onCancel}
         onConfirm={() => {}}
       />
     );
     expect(dialog.open).toBe(false);
-    fireEvent(dialog, new Event("close")); // pravi browser salje `close` i posle close() iz koda
+    fireEvent(dialog, new Event("close")); // pravi browser šalje `close` i posle close() iz koda
     expect(onCancel).not.toHaveBeenCalled();
   });
 });

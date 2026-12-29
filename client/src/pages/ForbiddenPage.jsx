@@ -5,7 +5,7 @@ export default function ForbiddenPage() {
     <section>
       <h1>Pristup nije dozvoljen</h1>
       <p>Nemate dozvolu da otvorite ovu stranicu.</p>
-      <Link to="/">Nazad na pocetnu</Link>
+      <Link to="/">Nazad na početnu</Link>
     </section>
   );
 }

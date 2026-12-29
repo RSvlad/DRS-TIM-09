@@ -11,14 +11,14 @@ export function AuthProvider({ children }) {
   const [token, setToken] = useState(getToken);
   const [user, setUser] = useState(getStoredUser);
 
-  /** Poziva se nakon uspesne prijave (#4) sa tokenom i korisnikom iz odgovora engine-a. */
+  /** Poziva se nakon uspešne prijave (#4) sa tokenom i korisnikom iz odgovora engine-a. */
   const login = useCallback((newToken, newUser) => {
     saveSession(newToken, newUser);
     setToken(newToken);
     setUser(newUser);
   }, []);
 
-  /** Brise sesiju samo na klijentu (koristi se i kad server vec smatra sesiju isteklom). */
+  /** Briše sesiju samo na klijentu (koristi se i kad server već smatra sesiju isteklom). */
   const clearLocalSession = useCallback(() => {
     clearSession();
     setToken(null);
@@ -27,21 +27,21 @@ export function AuthProvider({ children }) {
 
   /**
    * Odjava: server stavlja token na crnu listu (#5), pa se stanje na klijentu cisti uvek, i kad server ne odgovori.
-   * 401 znaci da token vec ne vazi, pa nema sta da se opoziva i nema poruke.
+   * 401 znaci da token već ne vazi, pa nema sta da se opoziva i nema poruke.
    */
   const logout = useCallback(async () => {
     try {
       await api.post("/auth/logout", null, { skipSessionExpired: true });
     } catch (err) {
       if (err.status !== 401) {
-        toast.error("Odjavljeni ste na ovom uredjaju, ali server nije potvrdio odjavu.");
+        toast.error("Odjavljeni ste na ovom uređaju, ali server nije potvrdio odjavu.");
       }
     } finally {
       clearLocalSession();
     }
   }, [clearLocalSession, toast]);
 
-  /** Azurira prikazane podatke korisnika (npr. nakon izmene profila). */
+  /** Ažurira prikazane podatke korisnika (npr. nakon izmene profila). */
   const updateUser = useCallback((changes) => {
     setUser((current) => {
       const next = { ...current, ...changes };

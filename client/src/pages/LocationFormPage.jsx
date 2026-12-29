@@ -32,7 +32,7 @@ function toForm(location) {
   };
 }
 
-/** Provera forme (ista pravila kao u engine-u); vraca {polje: poruka} samo za polja sa greskom. */
+/** Provera forme (ista pravila kao u engine-u); vraća {polje: poruka} samo za polja sa greškom. */
 function validateForm(form, image) {
   const { durationHours, anglers, species } = LOCATION_LIMITS;
   const errors = {
@@ -128,7 +128,7 @@ export default function LocationFormPage() {
     setErrors(found);
     setFormError(null);
     if (Object.keys(found).length > 0) {
-      setFormError("Ispravite oznacena polja.");
+      setFormError("Ispravite označena polja.");
       return;
     }
 
@@ -144,8 +144,8 @@ export default function LocationFormPage() {
           body.append("file", image);
           await api.put(`/locations/${saved.id}/image`, body);
         } catch (err) {
-          // Podaci su vec sacuvani; slika se moze dodati kroz izmenu.
-          toast.error(`Lokacija je sacuvana, ali slika nije: ${err.message}`);
+          // Podaci su već sačuvani; slika se može dodati kroz izmenu.
+          toast.error(`Lokacija je sačuvana, ali slika nije: ${err.message}`);
           navigate(`/locations/${saved.id}`);
           return;
         }
@@ -156,7 +156,7 @@ export default function LocationFormPage() {
       if (err.status === 401) return; // sesija je istekla, korisnik ide na prijavu
       if (err.details) {
         setErrors(err.details);
-        setFormError("Ispravite oznacena polja.");
+        setFormError("Ispravite označena polja.");
       } else {
         setFormError(err.message);
       }
@@ -173,11 +173,11 @@ export default function LocationFormPage() {
       </section>
     );
   }
-  if (isEdit && !current) return <p>Ucitavanje...</p>;
+  if (isEdit && !current) return <p>Učitavanje...</p>;
   if (isEdit && current.author.id !== user.id) {
     return (
       <section>
-        <p className="form-error" role="alert">Samo autor lokacije moze da je menja.</p>
+        <p className="form-error" role="alert">Samo autor lokacije može da je menja.</p>
         <Link to={`/locations/${current.id}`}>Nazad na lokaciju</Link>
       </section>
     );
@@ -196,10 +196,10 @@ export default function LocationFormPage() {
         </FormField>
 
         <div className="field-row">
-          <FormField {...field("latitude")} label="Geografska sirina" hint="Od -90 do 90, npr. 44.8486">
+          <FormField {...field("latitude")} label="Geografska širina" hint="Od -90 do 90, npr. 44.8486">
             {(props) => <input {...props} type="text" inputMode="decimal" value={form.latitude} onChange={onChange} />}
           </FormField>
-          <FormField {...field("longitude")} label="Geografska duzina" hint="Od -180 do 180, npr. 20.4111">
+          <FormField {...field("longitude")} label="Geografska dužina" hint="Od -180 do 180, npr. 20.4111">
             {(props) => <input {...props} type="text" inputMode="decimal" value={form.longitude} onChange={onChange} />}
           </FormField>
         </div>
@@ -213,7 +213,7 @@ export default function LocationFormPage() {
               </select>
             )}
           </FormField>
-          <FormField {...field("difficulty")} label="Tezina">
+          <FormField {...field("difficulty")} label="Težina">
             {(props) => (
               <select {...props} value={form.difficulty} onChange={onChange}>
                 <option value="">Izaberite...</option>
@@ -252,7 +252,7 @@ export default function LocationFormPage() {
           </FormField>
           <FormField
             {...field("recommended_anglers")}
-            label="Preporuceni broj ribolovaca"
+            label="Preporučeni broj ribolovaca"
             hint={`Od ${LOCATION_LIMITS.anglers.min} do ${LOCATION_LIMITS.anglers.max}`}
           >
             {(props) => <input {...props} type="text" inputMode="numeric" value={form.recommended_anglers} onChange={onChange} />}
@@ -271,11 +271,11 @@ export default function LocationFormPage() {
         </FormField>
 
         <fieldset className="check-group" aria-describedby={errors.species_ids ? "species-error" : undefined}>
-          <legend>Ciljna riba (najmanje {LOCATION_LIMITS.species.min}, najvise {LOCATION_LIMITS.species.max})</legend>
+          <legend>Ciljna riba (najmanje {LOCATION_LIMITS.species.min}, najviše {LOCATION_LIMITS.species.max})</legend>
           {speciesError && (
             <span>
               <span className="field-error">{speciesError}</span>{" "}
-              <button type="button" className="button-secondary button-small" onClick={retrySpecies}>Pokusaj ponovo</button>
+              <button type="button" className="button-secondary button-small" onClick={retrySpecies}>Pokušaj ponovo</button>
             </span>
           )}
           {allSpecies.map((s) => (
@@ -306,7 +306,7 @@ export default function LocationFormPage() {
           name="image"
           label="Slika"
           error={errors.image}
-          hint={`JPEG, PNG, GIF ili WebP, najvise ${MAX_IMAGE_MB} MB.${isEdit && current.image_url ? " Izbor nove slike menja postojecu." : ""}`}
+          hint={`JPEG, PNG, GIF ili WebP, najviše ${MAX_IMAGE_MB} MB.${isEdit && current.image_url ? " Izbor nove slike menja postojecu." : ""}`}
         >
           {(props) => <input {...props} type="file" accept={IMAGE_TYPES.join(",")} onChange={onImageChange} />}
         </FormField>
@@ -315,10 +315,10 @@ export default function LocationFormPage() {
         )}
 
         <button type="submit" disabled={submitting}>
-          {submitting ? "Cuvanje..." : isEdit ? "Sacuvaj izmene" : "Napravi lokaciju"}
+          {submitting ? "Čuvanje..." : isEdit ? "Sačuvaj izmene" : "Napravi lokaciju"}
         </button>
         <p className="auth-alt">
-          <Link to={isEdit ? `/locations/${id}` : "/locations"}>Otkazi</Link>
+          <Link to={isEdit ? `/locations/${id}` : "/locations"}>Otkaži</Link>
         </p>
       </form>
     </section>

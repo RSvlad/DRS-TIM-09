@@ -42,7 +42,7 @@ describe("lista lokacija", () => {
     });
   });
 
-  it("q iz adrese sa samim razmacima se ne salje serveru", async () => {
+  it("q iz adrese sa samim razmacima se ne šalje serveru", async () => {
     renderAt("/locations?q=%20%20");
     expect(await screen.findByText("Dunav kod Zemuna")).toBeTruthy();
     expect(lastListParams()).toEqual({ page: 1, per_page: 12 });
@@ -62,14 +62,14 @@ describe("lista lokacija", () => {
     const user = userEvent.setup();
     renderAt("/locations?q=sava");
     await user.type(await screen.findByLabelText("Naziv"), "x");
-    await user.click(screen.getByRole("button", { name: "Sledeca" }));
+    await user.click(screen.getByRole("button", { name: "Sledeća" }));
     expect(lastListParams()).toMatchObject({ page: 2, q: "sava" });
   });
 
-  it("promena strane i filtera salje nov zahtev; filter vraca na prvu stranu", async () => {
+  it("promena strane i filtera šalje nov zahtev; filter vraća na prvu stranu", async () => {
     const user = userEvent.setup();
     renderAt("/locations");
-    await user.click(await screen.findByRole("button", { name: "Sledeca" }));
+    await user.click(await screen.findByRole("button", { name: "Sledeća" }));
     expect(lastListParams().page).toBe(2);
     await user.selectOptions(screen.getByLabelText("Tip vode"), "jezero");
     expect(lastListParams()).toMatchObject({ page: 1, water_type: "jezero" });
@@ -94,7 +94,7 @@ describe("omiljene na kartici", () => {
     expect(api.get.mock.calls.some(([url]) => url === "/locations/favorites/ids")).toBe(false);
   });
 
-  it("srce je popunjeno za omiljenu lokaciju, a klik je uklanja i osvezava broj", async () => {
+  it("srce je popunjeno za omiljenu lokaciju, a klik je uklanja i osvežava broj", async () => {
     auth.user = { id: 99 };
     favoriteIds = [7];
     api.delete.mockResolvedValue({});
@@ -125,7 +125,7 @@ describe("omiljene na kartici", () => {
     expect(await screen.findByRole("button", { name: /Ukloni iz omiljenih \(omiljena kod 3 korisnika\)/ })).toBeTruthy();
   });
 
-  it("srce je onemoguceno dok se ne ucita koje su omiljene", async () => {
+  it("srce je onemogućeno dok se ne ucita koje su omiljene", async () => {
     auth.user = { id: 99 };
     let finish;
     api.get.mockImplementation((url) => {
@@ -140,13 +140,13 @@ describe("omiljene na kartici", () => {
     expect(screen.getByRole("button", { name: /Dodaj u omiljene/ }).disabled).toBe(false);
   });
 
-  it("greska pri dodavanju se javlja porukom, a srce ostaje isto", async () => {
+  it("greška pri dodavanju se javlja porukom, a srce ostaje isto", async () => {
     auth.user = { id: 99 };
-    api.put.mockRejectedValue({ status: 500, message: "Greska servera." });
+    api.put.mockRejectedValue({ status: 500, message: "Greška servera." });
     const user = userEvent.setup();
     renderAt("/locations");
     await user.click(await screen.findByRole("button", { name: /Dodaj u omiljene/ }));
-    expect(toast.error).toHaveBeenCalledWith("Greska servera.");
+    expect(toast.error).toHaveBeenCalledWith("Greška servera.");
     expect(screen.getByRole("button", { name: /Dodaj u omiljene/ }).getAttribute("aria-pressed")).toBe("false");
   });
 
@@ -163,8 +163,8 @@ describe("omiljene na kartici", () => {
   });
 });
 
-describe("ponovni pokusaj za omiljene na listi", () => {
-  it("dugme ponovo ucitava id-jeve omiljenih posle greske", async () => {
+describe("ponovni pokušaj za omiljene na listi", () => {
+  it("dugme ponovo učitava id-jeve omiljenih posle greške", async () => {
     auth.user = { id: 99 };
     let idsCalls = 0;
     api.get.mockImplementation(async (url) => {
@@ -179,7 +179,7 @@ describe("ponovni pokusaj za omiljene na listi", () => {
     const user = userEvent.setup();
     renderAt("/locations");
     expect(await screen.findByText(/trenutno nisu dostupne: Nedostupno\./)).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Pokusaj ponovo" }));
+    await user.click(screen.getByRole("button", { name: "Pokušaj ponovo" }));
     expect(await screen.findByRole("button", { name: /Ukloni iz omiljenih/ })).toBeTruthy();
     expect(screen.queryByText(/trenutno nisu dostupne/)).toBeNull();
   });

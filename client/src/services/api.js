@@ -17,19 +17,19 @@ api.interceptors.request.use((config) => {
 });
 
 /**
- * Greske engine-a stizu kao {"error": {"code", "message", "details"}}.
- * Svaka greska iz api-ja je ApiError: poruka je uvek spremna za prikaz korisniku.
+ * Greške engine-a stižu kao {"error": {"code", "message", "details"}}.
+ * Svaka greška iz api-ja je ApiError: poruka je uvek spremna za prikaz korisniku.
  */
 export class ApiError extends Error {
   constructor({ status = 0, code = "unknown", message, details = null }) {
     super(message);
     this.status = status;
     this.code = code;
-    this.details = details; // {polje: poruka} za greske validacije, inace null
+    this.details = details; // {polje: poruka} za greške validacije, inace null
   }
 }
 
-/** Uz `responseType: "blob"` (npr. preuzimanje PDF-a) i greska stize kao Blob; JSON greske se cita iz njega. */
+/** Uz `responseType: "blob"` (npr. preuzimanje PDF-a) i greška stiže kao Blob; JSON greške se čita iz njega. */
 async function readBlobError(data) {
   if (!(data instanceof Blob) || !data.type.includes("json")) return data;
   try {
@@ -48,15 +48,15 @@ api.interceptors.response.use(
         new ApiError({
           code: timedOut ? "timeout" : "network_error",
           message: timedOut
-            ? "Server predugo odgovara. Pokusajte ponovo."
-            : "Server nije dostupan. Proverite vezu i pokusajte ponovo.",
+            ? "Server predugo odgovara. Pokušajte ponovo."
+            : "Server nije dostupan. Proverite vezu i pokušajte ponovo.",
         })
       );
     }
     const { status } = error.response;
     const data = await readBlobError(error.response.data);
     const body = data && data.error ? data.error : {};
-    // 401 uz poslat token = sesija je istekla. 401 bez tokena (npr. pogresna lozinka pri prijavi) je obicna greska.
+    // 401 uz poslat token = sesija je istekla. 401 bez tokena (npr. pogrešna lozinka pri prijavi) je obična greška.
     // Zahtev sa `skipSessionExpired` (odjava) sam obradjuje 401, pa nema poruke o isteklom sesiji.
     if (status === 401 && error.config.headers.Authorization && !error.config.skipSessionExpired) {
       clearSession();
@@ -66,7 +66,7 @@ api.interceptors.response.use(
       new ApiError({
         status,
         code: body.code || "http_error",
-        message: body.message || "Doslo je do greske. Pokusajte ponovo.",
+        message: body.message || "Došlo je do greške. Pokušajte ponovo.",
         details: body.details || null,
       })
     );

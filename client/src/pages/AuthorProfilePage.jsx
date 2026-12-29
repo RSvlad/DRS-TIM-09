@@ -11,7 +11,7 @@ import { formatDate, formatDay, formatLength, formatWeight } from "../services/l
 const PER_PAGE = 12;
 
 function BiggestCatch({ catchData }) {
-  if (!catchData) return <>Jos nema zabelezenih ulova</>;
+  if (!catchData) return <>Još nema zabeleženih ulova</>;
   const name = catchData.species.name;
   return (
     <>
@@ -23,7 +23,7 @@ function BiggestCatch({ catchData }) {
   );
 }
 
-/** Javni profil autora (#25): podaci, prosek, najveci ulov i lokacije autora (strana je u adresi, ?page=2). */
+/** Javni profil autora (#25): podaci, prosek, najveći ulov i lokacije autora (strana je u adresi, ?page=2). */
 export default function AuthorProfilePage() {
   const { id } = useParams();
   const { user } = useAuth();
@@ -58,7 +58,7 @@ export default function AuthorProfilePage() {
     try {
       const { data: body } = await api.get("/locations", { params: { author_id: id, page, per_page: PER_PAGE } });
       if (request !== listRequest.current) return;
-      // Strana je prazna (adresa upisana rucno): idi na poslednju postojecu.
+      // Strana je prazna (adresa upisana ručno): idi na poslednju postojecu.
       if (body.items.length === 0 && page > 1 && body.pages > 0) {
         setSearchParams(body.pages > 1 ? { page: String(body.pages) } : {}, { replace: true });
         return;
@@ -80,13 +80,13 @@ export default function AuthorProfilePage() {
     loadLocations();
   }, [loadLocations]);
 
-  // Odlazak sa stranice ponistava zahteve u toku: zakasneli odgovor ne sme da menja adresu.
+  // Odlazak sa stranice poništava zahteve u toku: zakasneli odgovor ne sme da menja adresu.
   useEffect(() => () => {
     profileRequest.current += 1;
     listRequest.current += 1;
   }, []);
 
-  // Posle dodavanja ili uklanjanja omiljene srce i broj na kartici se menjaju bez ponovnog ucitavanja liste.
+  // Posle dodavanja ili uklanjanja omiljene srce i broj na kartici se menjaju bez ponovnog učitavanja liste.
   const handleFavoriteChange = (locationId, body) => {
     setFavorite(locationId, body.is_favorite);
     setData((current) => current && {
@@ -111,12 +111,12 @@ export default function AuthorProfilePage() {
     return (
       <section>
         <p className="form-error" role="alert">{profileError.message}</p>
-        <button type="button" onClick={loadProfile}>Pokusaj ponovo</button>
+        <button type="button" onClick={loadProfile}>Pokušaj ponovo</button>
       </section>
     );
   }
 
-  if (!author) return <p>Ucitavanje...</p>;
+  if (!author) return <p>Učitavanje...</p>;
 
   const fullName = `${author.first_name} ${author.last_name}`;
   const initials = `${author.first_name.charAt(0)}${author.last_name.charAt(0)}`.toUpperCase();
@@ -140,9 +140,9 @@ export default function AuthorProfilePage() {
         <dl className="location-facts">
           <dt>Lokacije</dt>
           <dd>{author.location_count}</dd>
-          <dt>Prosecna ocena</dt>
+          <dt>Prosečna ocena</dt>
           <dd><RatingSummary average={author.average_rating} count={author.rating_count} /></dd>
-          <dt>Najveci ulov</dt>
+          <dt>Najveći ulov</dt>
           <dd><BiggestCatch catchData={author.biggest_catch} /></dd>
         </dl>
       </div>
@@ -152,23 +152,23 @@ export default function AuthorProfilePage() {
       {user && favoritesError && (
         <p className="field-hint" role="status">
           Omiljene lokacije trenutno nisu dostupne: {favoritesError}{" "}
-          <button type="button" className="button-secondary button-small" onClick={retryFavorites}>Pokusaj ponovo</button>
+          <button type="button" className="button-secondary button-small" onClick={retryFavorites}>Pokušaj ponovo</button>
         </p>
       )}
 
       {loadError && (
         <div>
           <p className="form-error" role="alert">{loadError}</p>
-          <button type="button" onClick={loadLocations}>Pokusaj ponovo</button>
+          <button type="button" onClick={loadLocations}>Pokušaj ponovo</button>
         </div>
       )}
 
-      {!loadError && !data && <p>Ucitavanje lokacija...</p>}
+      {!loadError && !data && <p>Učitavanje lokacija...</p>}
 
       {!loadError && data && (
         <>
           {data.total === 0 ? (
-            <p>Autor jos nema objavljenih lokacija.</p>
+            <p>Autor još nema objavljenih lokacija.</p>
           ) : (
             <p className="admin-count" aria-live="polite">Ukupno lokacija: {data.total}</p>
           )}
@@ -203,7 +203,7 @@ export default function AuthorProfilePage() {
                 onClick={() => goToPage(page + 1)}
                 disabled={page >= data.pages || loading}
               >
-                Sledeca
+                Sledeća
               </button>
             </nav>
           )}

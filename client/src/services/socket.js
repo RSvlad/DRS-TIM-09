@@ -20,7 +20,7 @@ export function isSocketConnected() {
   return socket.connected;
 }
 
-/** Prati stanje konekcije: handler(true) pri povezivanju, handler(false) pri prekidu. Vraca funkciju za odjavu. */
+/** Prati stanje konekcije: handler(true) pri povezivanju, handler(false) pri prekidu. Vraća funkciju za odjavu. */
 export function onConnectionChange(handler) {
   const connected = () => handler(true);
   const disconnected = () => handler(false);
@@ -34,7 +34,7 @@ export function onConnectionChange(handler) {
   };
 }
 
-/** Pretplata na dogadjaj; vraca funkciju za odjavu pretplate. */
+/** Pretplata na dogadjaj; vraća funkciju za odjavu pretplate. */
 export function subscribe(event, handler) {
   socket.on(event, handler);
   return () => socket.off(event, handler);

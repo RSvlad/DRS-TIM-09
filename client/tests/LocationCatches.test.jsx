@@ -31,23 +31,23 @@ describe("ulovi lokacije", () => {
   it("prikazuje rekord i listu sa paginacijom", async () => {
     const user = userEvent.setup();
     show();
-    expect(await screen.findAllByText("Zabelezio: Petar Petrovic")).toHaveLength(2);
-    await user.click(screen.getByRole("button", { name: "Sledeca" }));
+    expect(await screen.findAllByText("Zabeležio: Petar Petrovic")).toHaveLength(2);
+    await user.click(screen.getByRole("button", { name: "Sledeća" }));
     await waitFor(() => expect(api.get).toHaveBeenCalledWith("/locations/7/catches", {
       params: { page: 2, per_page: 10 },
     }));
-    expect(screen.queryByRole("button", { name: "Zabelezi ulov" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Zabeleži ulov" })).toBeNull();
   });
 
-  it("prikazuje prazno stanje i omogucava ponovni pokusaj", async () => {
+  it("prikazuje prazno stanje i omogućava ponovni pokušaj", async () => {
     const user = userEvent.setup();
-    api.get.mockRejectedValueOnce(new Error("greska"))
+    api.get.mockRejectedValueOnce(new Error("greška"))
       .mockResolvedValueOnce({ data: { items: [], total: 0 } });
     show();
     expect(await screen.findByText(/Rekord trenutno nije dostupan/)).toBeTruthy();
     api.get.mockResolvedValue({ data: { record: null, items: [], total: 0 } });
-    await user.click(screen.getByRole("button", { name: "Pokusaj ponovo" }));
-    expect(await screen.findByText("Jos nema zabelezenih ulova.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Pokušaj ponovo" }));
+    expect(await screen.findByText("Još nema zabeleženih ulova.")).toBeTruthy();
     expect(await screen.findByText("Na ovoj strani nema ulova.")).toBeTruthy();
   });
 
@@ -56,12 +56,12 @@ describe("ulovi lokacije", () => {
     api.post.mockResolvedValue({ data: {} });
     const user = userEvent.setup();
     show();
-    await user.click(await screen.findByRole("button", { name: "Zabelezi ulov" }));
+    await user.click(await screen.findByRole("button", { name: "Zabeleži ulov" }));
     expect(screen.getByText("Izaberite vrstu ribe.")).toBeTruthy();
     await user.selectOptions(screen.getByLabelText("Vrsta ribe"), "2");
-    await user.type(screen.getByLabelText("Tezina (kg)"), "8");
-    await user.type(screen.getByLabelText("Duzina (cm)"), "70");
-    await user.click(screen.getByRole("button", { name: "Zabelezi ulov" }));
+    await user.type(screen.getByLabelText("Težina (kg)"), "8");
+    await user.type(screen.getByLabelText("Dužina (cm)"), "70");
+    await user.click(screen.getByRole("button", { name: "Zabeleži ulov" }));
     await waitFor(() => expect(api.post).toHaveBeenCalledWith("/catches", expect.objectContaining({
       location_id: 7, species_id: 2, weight_kg: 8, length_cm: 70,
     })));

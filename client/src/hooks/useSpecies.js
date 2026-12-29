@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import api from "../services/api";
 
-/** Sifarnik vrsta riba (GET /locations/species) za filter i formu. `retry` ponovo ucitava posle greske. */
+/** Sifarnik vrsta riba (GET /locations/species) za filter i formu. `retry` ponovo učitava posle greške. */
 export function useSpecies() {
   const [species, setSpecies] = useState([]);
   const [error, setError] = useState(null);

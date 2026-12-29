@@ -64,7 +64,7 @@ export default function CommentForm({ locationId, onCreated }) {
     setErrors(found);
     setFormError(null);
     if (Object.keys(found).length > 0) {
-      setFormError("Ispravite oznacena polja.");
+      setFormError("Ispravite označena polja.");
       return;
     }
 
@@ -82,7 +82,7 @@ export default function CommentForm({ locationId, onCreated }) {
           const uploaded = await api.put(`/locations/${locationId}/comments/${comment.id}/image`, body);
           comment = uploaded.data.comment;
         } catch (err) {
-          toast.error(`Komentar je sacuvan, ali slika nije: ${err.message}`);
+          toast.error(`Komentar je sačuvan, ali slika nije: ${err.message}`);
         }
       }
       reset();
@@ -92,7 +92,7 @@ export default function CommentForm({ locationId, onCreated }) {
       if (err.status === 401) return; // sesija je istekla, korisnik ide na prijavu
       if (err.details) {
         setErrors(err.details);
-        setFormError("Ispravite oznacena polja.");
+        setFormError("Ispravite označena polja.");
       } else {
         setFormError(err.message);
       }
@@ -113,7 +113,7 @@ export default function CommentForm({ locationId, onCreated }) {
         name="image"
         label="Slika ulova (neobavezno)"
         error={errors.image}
-        hint={`JPEG, PNG, GIF ili WebP, najvise ${MAX_IMAGE_MB} MB.`}
+        hint={`JPEG, PNG, GIF ili WebP, najviše ${MAX_IMAGE_MB} MB.`}
       >
         {(props) => (
           <input {...props} ref={fileInput} type="file" accept={IMAGE_TYPES.join(",")} onChange={onImageChange} />

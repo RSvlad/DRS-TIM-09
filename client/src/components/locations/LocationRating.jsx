@@ -7,8 +7,8 @@ import { RATING_VALUES } from "../../services/locations";
 
 /**
  * Ocenjivanje lokacije (#21): zvezdice 1-5 za prijavljenog korisnika koji nije autor, uz brisanje ocene.
- * `onSummaryChange(locationId, {average_rating, rating_count})` javlja stranici novi prosek da ga prikaze u zaglavlju;
- * id lokacije ide uz prosek da zakasneli odgovor stare lokacije ne dodje do prikaza nove.
+ * `onSummaryChange(locationId, {average_rating, rating_count})` javlja stranici novi prosek da ga prikaže u zaglavlju;
+ * id lokacije ide uz prosek da zakasneli odgovor stare lokacije ne dođe do prikaza nove.
  */
 export default function LocationRating({ location, onSummaryChange }) {
   const { user } = useAuth();
@@ -22,13 +22,13 @@ export default function LocationRating({ location, onSummaryChange }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 
-  const urlRef = useRef(url); // zahtev koji se zavrsi posle prelaska na drugu lokaciju se ignorise
+  const urlRef = useRef(url); // zahtev koji se završi posle prelaska na drugu lokaciju se ignorise
   urlRef.current = url;
   const summaryRef = useRef(onSummaryChange);
   summaryRef.current = onSummaryChange;
-  const changes = useRef(0); // broj ocenjivanja i brisanja: zakasneli pocetni GET ne sme da prepise novu ocenu
+  const changes = useRef(0); // broj ocenjivanja i brisanja: zakasneli početni GET ne sme da prepise novu ocenu
 
-  // Moja ocena se cita posebno: detalj lokacije je javan, pa je ne sadrzi. Odgovor nosi i svez prosek.
+  // Moja ocena se čita posebno: detalj lokacije je javan, pa je ne sadrži. Odgovor nosi i svež prosek.
   useEffect(() => {
     setMine(null);
     setError(null);
@@ -57,7 +57,7 @@ export default function LocationRating({ location, onSummaryChange }) {
       if (urlRef.current !== url) return;
       setMine(data.my_rating);
       onSummaryChange?.(location.id, data);
-      toast.success("Ocena je sacuvana.");
+      toast.success("Ocena je sačuvana.");
     } catch (err) {
       if (urlRef.current === url && err.status !== 401) setError(err.message);
     } finally {
@@ -75,18 +75,18 @@ export default function LocationRating({ location, onSummaryChange }) {
       await api.delete(url);
       removed = true;
     } catch (err) {
-      if (err.status === 404) removed = true; // ocena je vec obrisana, samo se osvezava prikaz
+      if (err.status === 404) removed = true; // ocena je već obrisana, samo se osvežava prikaz
       else if (urlRef.current === url && err.status !== 401) setError(err.message);
     }
     if (removed && urlRef.current === url) {
       setMine(null);
       toast.success("Ocena je uklonjena.");
       try {
-        const { data } = await api.get(url); // brisanje ne vraca telo, pa se prosek cita ponovo
+        const { data } = await api.get(url); // brisanje ne vraća telo, pa se prosek čita ponovo
         if (urlRef.current === url) onSummaryChange?.(location.id, data);
       } catch {
-        // Brisanje je uspelo; samo prosek u zaglavlju nije osvezen, sto nije greska brisanja.
-        if (urlRef.current === url) setError("Ocena je uklonjena, ali prosek nije osvezen. Osvezite stranicu.");
+        // Brisanje je uspelo; samo prosek u zaglavlju nije osvežen, sto nije greška brisanja.
+        if (urlRef.current === url) setError("Ocena je uklonjena, ali prosek nije osvežen. Osvežite stranicu.");
       }
     }
     if (urlRef.current === url) setBusy(false);
@@ -99,7 +99,7 @@ export default function LocationRating({ location, onSummaryChange }) {
           <Link to="/login">Prijavite se</Link> da biste ocenili ovu lokaciju.
         </p>
       )}
-      {isOwner && <p className="field-hint">Ne mozete da ocenite sopstvenu lokaciju.</p>}
+      {isOwner && <p className="field-hint">Ne možete da ocenite sopstvenu lokaciju.</p>}
       {canRate && (
         <>
           <div className="rating-stars" role="group" aria-label="Vasa ocena">

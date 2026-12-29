@@ -12,7 +12,7 @@ const MAX_QUERY_LENGTH = 100; // isto kao max_length polja `q` u engine/app/modu
 
 /**
  * Filteri su u adresi (?page=2&q=dunav&water_type=reka&species=1,4&is_free=true), pa rade nazad/napred,
- * osvezavanje i deljenje veze. Nepoznate vrednosti iz adrese se ignorisu.
+ * osvežavanje i deljenje veze. Nepoznate vrednosti iz adrese se ignorisu.
  */
 function readParams(searchParams) {
   const page = Number.parseInt(searchParams.get("page"), 10);
@@ -68,7 +68,7 @@ export default function LocationsPage() {
       if (tagsKey) tagsKey.split(",").forEach((tag) => { params[tag] = "true"; });
       const { data: body } = await api.get("/locations", { params });
       if (id !== requestId.current) return;
-      // Strana je prazna (npr. rucno upisana prevelika): idi na poslednju postojecu.
+      // Strana je prazna (npr. ručno upisana prevelika): idi na poslednju postojecu.
       if (body.items.length === 0 && page > 1 && body.pages > 0) {
         setSearchParams((current) => {
           const next = new URLSearchParams(current);
@@ -105,7 +105,7 @@ export default function LocationsPage() {
     setSearchParams(params);
   }
 
-  // Posle dodavanja ili uklanjanja omiljene srce i broj na kartici se menjaju bez ponovnog ucitavanja liste.
+  // Posle dodavanja ili uklanjanja omiljene srce i broj na kartici se menjaju bez ponovnog učitavanja liste.
   const handleFavoriteChange = (locationId, body) => {
     setFavorite(locationId, body.is_favorite);
     setData((current) => current && {
@@ -159,9 +159,9 @@ export default function LocationsPage() {
             </select>
           </div>
           <div className="field">
-            <label htmlFor="loc-difficulty">Tezina</label>
+            <label htmlFor="loc-difficulty">Težina</label>
             <select id="loc-difficulty" value={difficulty} onChange={(e) => updateParams({ difficulty: e.target.value, page: 1 })}>
-              <option value="">Sve tezine</option>
+              <option value="">Sve težine</option>
               {DIFFICULTIES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
           </div>
@@ -186,7 +186,7 @@ export default function LocationsPage() {
           {speciesError && (
             <span>
               <span className="field-error">{speciesError}</span>{" "}
-              <button type="button" className="button-secondary button-small" onClick={retrySpecies}>Pokusaj ponovo</button>
+              <button type="button" className="button-secondary button-small" onClick={retrySpecies}>Pokušaj ponovo</button>
             </span>
           )}
           {allSpecies.map((s) => (
@@ -201,37 +201,37 @@ export default function LocationsPage() {
             </label>
           ))}
           {speciesLimitReached && (
-            <p className="field-hint">Moze se izabrati najvise {LOCATION_LIMITS.species.max} vrsta.</p>
+            <p className="field-hint">Može se izabrati najviše {LOCATION_LIMITS.species.max} vrsta.</p>
           )}
         </fieldset>
 
         <div className="admin-filter-actions">
-          <button type="submit">Pretrazi</button>
-          {filtered && <button type="button" className="button-secondary" onClick={handleClear}>Ponisti</button>}
+          <button type="submit">Pretraži</button>
+          {filtered && <button type="button" className="button-secondary" onClick={handleClear}>Poništi</button>}
         </div>
       </form>
 
       {user && favoritesError && (
         <p className="field-hint" role="status">
           Omiljene lokacije trenutno nisu dostupne: {favoritesError}{" "}
-          <button type="button" className="button-secondary button-small" onClick={retryFavorites}>Pokusaj ponovo</button>
+          <button type="button" className="button-secondary button-small" onClick={retryFavorites}>Pokušaj ponovo</button>
         </p>
       )}
 
       {loadError && (
         <div>
           <p className="form-error" role="alert">{loadError}</p>
-          <button type="button" onClick={load}>Pokusaj ponovo</button>
+          <button type="button" onClick={load}>Pokušaj ponovo</button>
         </div>
       )}
 
-      {!loadError && !data && <p>Ucitavanje...</p>}
+      {!loadError && !data && <p>Učitavanje...</p>}
 
       {!loadError && data && (
         <>
           <p className="admin-count" aria-live="polite">
             {data.total === 0
-              ? (filtered ? "Nema lokacija koje odgovaraju pretrazi." : "Nema lokacija.")
+              ? (filtered ? "Nema lokacija koje odgovaraju pretraži." : "Nema lokacija.")
               : `Ukupno lokacija: ${data.total}`}
           </p>
 
@@ -265,7 +265,7 @@ export default function LocationsPage() {
                 onClick={() => goToPage(page + 1)}
                 disabled={page >= data.pages || loading}
               >
-                Sledeca
+                Sledeća
               </button>
             </nav>
           )}

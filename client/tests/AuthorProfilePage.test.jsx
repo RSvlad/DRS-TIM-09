@@ -53,11 +53,11 @@ beforeEach(() => {
 });
 
 describe("profil autora", () => {
-  it("prikazuje podatke, prosek, najveci ulov i lokacije autora", async () => {
+  it("prikazuje podatke, prosek, najveći ulov i lokacije autora", async () => {
     renderAt();
     expect(await screen.findByRole("heading", { name: "Ana Anic" })).toBeTruthy();
     expect(screen.getByText(/Na platformi od/)).toBeTruthy();
-    expect(screen.getByLabelText(/Prosecna ocena 4,3 od 5, 4 ocene/)).toBeTruthy();
+    expect(screen.getByLabelText(/Prosečna ocena 4,3 od 5, 4 ocene/)).toBeTruthy();
     expect(screen.getByText("7,25 kg")).toBeTruthy();
     expect(screen.getByText(/Stuka, 72,5 cm/)).toBeTruthy();
     const catchLink = screen.getAllByRole("link", { name: "Dunav kod Zemuna" });
@@ -81,9 +81,9 @@ describe("profil autora", () => {
       list: { data: { items: [], total: 0, pages: 0 } },
     });
     renderAt();
-    expect(await screen.findByText("Jos nema zabelezenih ulova")).toBeTruthy();
-    expect(screen.getByText("Jos nema ocena")).toBeTruthy();
-    expect(await screen.findByText("Autor jos nema objavljenih lokacija.")).toBeTruthy();
+    expect(await screen.findByText("Još nema zabeleženih ulova")).toBeTruthy();
+    expect(screen.getByText("Još nema ocena")).toBeTruthy();
+    expect(await screen.findByText("Autor još nema objavljenih lokacija.")).toBeTruthy();
   });
 
   it("nepostojeci autor prikazuje poruku i vezu ka lokacijama", async () => {
@@ -97,23 +97,23 @@ describe("profil autora", () => {
     expect(screen.getByRole("link", { name: "Pregledajte lokacije" }).getAttribute("href")).toBe("/locations");
   });
 
-  it("greska pri ucitavanju profila nudi ponovni pokusaj", async () => {
+  it("greška pri učitavanju profila nudi ponovni pokušaj", async () => {
     let first = true;
     api.get.mockImplementation(async (url) => {
       if (url.startsWith("/authors/")) {
-        if (first) { first = false; throw { status: 500, message: "Greska servera." }; }
+        if (first) { first = false; throw { status: 500, message: "Greška servera." }; }
         return { data: { author } };
       }
       return { data: { items: [location], total: 1, pages: 1 } };
     });
     const user = userEvent.setup();
     renderAt();
-    expect(await screen.findByText("Greska servera.")).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Pokusaj ponovo" }));
+    expect(await screen.findByText("Greška servera.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Pokušaj ponovo" }));
     expect(await screen.findByRole("heading", { name: "Ana Anic" })).toBeTruthy();
   });
 
-  it("greska liste ne skriva profil i nudi ponovni pokusaj", async () => {
+  it("greška liste ne skriva profil i nudi ponovni pokušaj", async () => {
     let failing = true;
     api.get.mockImplementation(async (url) => {
       if (url.startsWith("/authors/")) return { data: { author } };
@@ -125,14 +125,14 @@ describe("profil autora", () => {
     expect(await screen.findByText("Lista nije dostupna.")).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Ana Anic" })).toBeTruthy();
     failing = false;
-    await user.click(screen.getByRole("button", { name: "Pokusaj ponovo" }));
+    await user.click(screen.getByRole("button", { name: "Pokušaj ponovo" }));
     expect(await screen.findByText("Ukupno lokacija: 1")).toBeTruthy();
     expect(screen.queryByText("Lista nije dostupna.")).toBeNull();
   });
 });
 
 describe("lokacije autora: strane", () => {
-  it("strana iz adrese ide serveru, a promena strane trazi novu", async () => {
+  it("strana iz adrese ide serveru, a promena strane traži novu", async () => {
     mockApi({ list: { data: { items: [location], total: 13, pages: 2 } } });
     const user = userEvent.setup();
     renderAt("/autori/3?page=2");

@@ -12,14 +12,14 @@ const MAX_REASON_LENGTH = 1000; // isto kao MAX_REASON_LENGTH u engine/app/modul
 const ALL = "all";
 
 const STATUS_FILTERS = [
-  { value: ROLE_REQUEST_STATUS.PENDING, label: "Na cekanju" },
+  { value: ROLE_REQUEST_STATUS.PENDING, label: "Na čekanju" },
   { value: ROLE_REQUEST_STATUS.APPROVED, label: "Odobreni" },
   { value: ROLE_REQUEST_STATUS.REJECTED, label: "Odbijeni" },
   { value: ALL, label: "Svi" },
 ];
 
 const STATUS_LABELS = {
-  [ROLE_REQUEST_STATUS.PENDING]: "Na cekanju",
+  [ROLE_REQUEST_STATUS.PENDING]: "Na čekanju",
   [ROLE_REQUEST_STATUS.APPROVED]: "Odobren",
   [ROLE_REQUEST_STATUS.REJECTED]: "Odbijen",
 };
@@ -32,7 +32,7 @@ function fullName(person) {
   return person ? `${person.first_name} ${person.last_name}` : "";
 }
 
-/** Status i strana su u adresi (?status=rejected&page=2); podrazumevano zahtevi na cekanju. */
+/** Status i strana su u adresi (?status=rejected&page=2); podrazumevano zahtevi na čekanju. */
 function readParams(searchParams) {
   const page = Number.parseInt(searchParams.get("page"), 10);
   const status = searchParams.get("status");
@@ -42,7 +42,7 @@ function readParams(searchParams) {
   };
 }
 
-/** Potvrda odobravanja ili odbijanja (`decision.action` je "approve" ili "reject"; odbijanje trazi razlog). */
+/** Potvrda odobravanja ili odbijanja (`decision.action` je "approve" ili "reject"; odbijanje traži razlog). */
 function DecisionDialog({ decision, busy, error, onCancel, onConfirm }) {
   const dialogRef = useRef(null);
   const [reason, setReason] = useState("");
@@ -89,14 +89,14 @@ function DecisionDialog({ decision, busy, error, onCancel, onConfirm }) {
           <h2 id="decision-title">{rejecting ? "Odbijanje zahteva" : "Odobravanje zahteva"}</h2>
           <p>
             {rejecting ? "Odbijate" : "Odobravate"} zahtev za ulogu autora korisnika{" "}
-            <strong>{fullName(decision.request.user)}</strong> ({decision.request.user?.email}).
+            <strong>{fullName(decision.request.user)}</strong> (<span data-no-translate>{decision.request.user?.email}</span>).
           </p>
           {rejecting ? (
             <FormField
               name="reject-reason"
               label="Razlog odbijanja"
               error={reasonError || serverReasonError}
-              hint={`Korisnik dobija razlog imejlom i vidi ga na profilu. Najvise ${MAX_REASON_LENGTH} karaktera.`}
+              hint={`Korisnik dobija razlog imejlom i vidi ga na profilu. Najviše ${MAX_REASON_LENGTH} karaktera.`}
             >
               {(props) => (
                 <textarea
@@ -115,10 +115,10 @@ function DecisionDialog({ decision, busy, error, onCancel, onConfirm }) {
           {error && !serverReasonError && <p className="form-error" role="alert">{error.message}</p>}
           <div className="dialog-actions">
             <button type="button" className="button-secondary" onClick={onCancel} disabled={busy}>
-              Otkazi
+              Otkaži
             </button>
             <button type="submit" className={rejecting ? "button-danger" : undefined} disabled={busy}>
-              {busy ? "Cuvanje..." : rejecting ? "Odbij zahtev" : "Odobri zahtev"}
+              {busy ? "Čuvanje..." : rejecting ? "Odbij zahtev" : "Odobri zahtev"}
             </button>
           </div>
         </form>
@@ -129,7 +129,7 @@ function DecisionDialog({ decision, busy, error, onCancel, onConfirm }) {
 
 /**
  * Administrator: zahtevi za ulogu autora (#16), odobravanje i odbijanje uz razlog.
- * Novi zahtevi i odluke drugih administratora stizu preko WebSocket-a (#17), bez rucnog osvezavanja.
+ * Novi zahtevi i odluke drugih administratora stižu preko WebSocket-a (#17), bez ručnog osvežavanja.
  */
 export default function AdminRequestsPage() {
   const toast = useToast();
@@ -145,7 +145,7 @@ export default function AdminRequestsPage() {
   const [decisionError, setDecisionError] = useState(null);
   const [newIds, setNewIds] = useState(() => new Set()); // zahtevi koji su stigli dok je stranica otvorena
   const loadId = useRef(0);
-  // Zahtev o kom je odluceno u ovoj kartici: njegov dogadjaj vec obradjuje confirmDecision. Ostale kartice
+  // Zahtev o kom je odluceno u ovoj kartici: njegov dogadjaj već obradjuje confirmDecision. Ostale kartice
   // (i istog administratora) ga obradjuju normalno.
   const ownDecisionId = useRef(null);
 
@@ -182,7 +182,7 @@ export default function AdminRequestsPage() {
   }, [load]);
 
   // --- WebSocket (#17) ---
-  // Lista se ponovo ucitava sa servera (a ne dopunjuje lokalno), da strane, ukupan broj i redosled ostanu tacni.
+  // Lista se ponovo učitava sa servera (a ne dopunjuje lokalno), da strane, ukupan broj i redosled ostanu tačni.
   const showsPending = status === ROLE_REQUEST_STATUS.PENDING || status === ALL;
 
   useSocketEvent("role_request_created", ({ request }) => {
@@ -197,12 +197,12 @@ export default function AdminRequestsPage() {
       setDecision(null);
       const verb = request.status === ROLE_REQUEST_STATUS.APPROVED ? "odobrio" : "odbio";
       const who = request.decided_by ? fullName(request.decided_by) : "Drugi administrator";
-      toast.info(`${who} je vec ${verb} zahtev korisnika ${fullName(request.user)}.`);
+      toast.info(`${who} je već ${verb} zahtev korisnika ${fullName(request.user)}.`);
     }
     load();
   });
 
-  // Posle prekida veze mogu da nedostaju dogadjaji, pa se lista osvezava pri ponovnom povezivanju.
+  // Posle prekida veze mogu da nedostaju dogadjaji, pa se lista osvežava pri ponovnom povezivanju.
   useSocketEvent("connect", () => load());
 
   function updateParams(changes) {
@@ -233,12 +233,12 @@ export default function AdminRequestsPage() {
         : await api.post(`/role-requests/${request.id}/approve`);
       const name = fullName(request.user);
       toast.success(action === "reject" ? `Zahtev korisnika ${name} je odbijen.` : `Korisnik ${name} je sada autor.`);
-      if (!body.email_queued) toast.error("Odluka je sacuvana, ali imejl korisniku trenutno nije moguce poslati.");
+      if (!body.email_queued) toast.error("Odluka je sačuvana, ali imejl korisniku trenutno nije moguće poslati.");
       setDecision(null);
       load();
     } catch (err) {
       if (err.code === "already_decided" || err.code === "request_not_found") {
-        // Drugi administrator je vec odlucio ili je nalog obrisan: samo osvezi listu.
+        // Drugi administrator je već odlucio ili je nalog obrisan: samo osveži listu.
         toast.info(err.message);
         setDecision(null);
         load();
@@ -268,27 +268,27 @@ export default function AdminRequestsPage() {
           </select>
         </div>
         <div className="admin-filter-actions">
-          <button type="button" className="button-secondary" onClick={load} disabled={loading}>Osvezi</button>
+          <button type="button" className="button-secondary" onClick={load} disabled={loading}>Osveži</button>
         </div>
         <p className={`live-status${live ? " live-status-on" : ""}`} role="status">
-          {live ? "Novi zahtevi se prikazuju automatski." : "Automatsko azuriranje nije dostupno; koristite Osvezi."}
+          {live ? "Novi zahtevi se prikazuju automatski." : "Automatsko ažuriranje nije dostupno; koristite Osveži."}
         </p>
       </div>
 
       {loadError && (
         <div>
           <p className="form-error" role="alert">{loadError}</p>
-          <button type="button" onClick={load}>Pokusaj ponovo</button>
+          <button type="button" onClick={load}>Pokušaj ponovo</button>
         </div>
       )}
 
-      {!loadError && !data && <p>Ucitavanje...</p>}
+      {!loadError && !data && <p>Učitavanje...</p>}
 
       {!loadError && data && (
         <>
           <p className="admin-count" aria-live="polite">
             {data.total === 0
-              ? (status === ROLE_REQUEST_STATUS.PENDING ? "Nema zahteva koji cekaju odluku." : "Nema zahteva.")
+              ? (status === ROLE_REQUEST_STATUS.PENDING ? "Nema zahteva koji čekaju odluku." : "Nema zahteva.")
               : `Ukupno zahteva: ${data.total}`}
           </p>
 
@@ -309,7 +309,7 @@ export default function AdminRequestsPage() {
                   {data.requests.map((r) => (
                     <tr key={r.id}>
                       <td>{fullName(r.user)}</td>
-                      <td className="table-email">{r.user?.email}</td>
+                      <td className="table-email" data-no-translate>{r.user?.email}</td>
                       <td>
                         {formatDateTime(r.created_at)}
                         {newIds.has(r.id) && r.status === ROLE_REQUEST_STATUS.PENDING && (
@@ -378,7 +378,7 @@ export default function AdminRequestsPage() {
                 onClick={() => updateParams({ page: page + 1 })}
                 disabled={page >= data.pages || loading}
               >
-                Sledeca
+                Sledeća
               </button>
             </nav>
           )}

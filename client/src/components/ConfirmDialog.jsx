@@ -1,9 +1,9 @@
 import { useEffect, useRef } from "react";
 
 /**
- * Dijalog za potvrdu opasne akcije (npr. brisanje). Dok `busy` traje, ne moze da se zatvori.
+ * Dijalog za potvrdu opasne akcije (npr. brisanje). Dok `busy` traje, ne može da se zatvori.
  *
- *   <ConfirmDialog open={open} title="Brisanje lokacije" confirmLabel="Obrisi" busyLabel="Brisanje..."
+ *   <ConfirmDialog open={open} title="Brisanje lokacije" confirmLabel="Obriši" busyLabel="Brisanje..."
  *     busy={busy} error={error} onCancel={...} onConfirm={...}>
  *     <p>Da li ste sigurni?</p>
  *   </ConfirmDialog>
@@ -26,12 +26,12 @@ export default function ConfirmDialog({
   };
 
   // Browser ponekad zatvori <dialog> mimo `cancel` dogadjaja (npr. drugi Esc u Chrome-u bez korisnicke aktivacije
-  // se ne moze otkazati). Bez ovoga `open` ostaje true, a dijalog zatvoren, pa ga efekat vise ne bi otvorio.
+  // se ne može otkazati). Bez ovoga `open` ostaje true, a dijalog zatvoren, pa ga efekat više ne bi otvorio.
   const handleClose = () => {
     if (!open) return; // zatvorio ga je roditelj
     const dialog = dialogRef.current;
     if (busy) {
-      if (!dialog.open) dialog.showModal(); // akcija traje: ostaje otvoren da se vidi ishod (npr. greska)
+      if (!dialog.open) dialog.showModal(); // akcija traje: ostaje otvoren da se vidi ishod (npr. greška)
     } else {
       onCancel();
     }
@@ -52,7 +52,7 @@ export default function ConfirmDialog({
           {error && <p className="form-error" role="alert">{error}</p>}
           <div className="dialog-actions">
             <button type="button" className="button-secondary" onClick={onCancel} disabled={busy} autoFocus>
-              Otkazi
+              Otkaži
             </button>
             <button type="button" className="button-danger" onClick={onConfirm} disabled={busy}>
               {busy ? busyLabel : confirmLabel}

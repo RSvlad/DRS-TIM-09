@@ -49,7 +49,7 @@ describe("stranica omiljenih lokacija", () => {
     expect(screen.getByRole("link", { name: "Pregledajte lokacije" }).getAttribute("href")).toBe("/locations");
   });
 
-  it("uklanjanje omiljene osvezava listu, pa kartica nestaje", async () => {
+  it("uklanjanje omiljene osvežava listu, pa kartica nestaje", async () => {
     const user = userEvent.setup();
     renderAt();
     await screen.findByText("Savsko jezero");
@@ -65,7 +65,7 @@ describe("stranica omiljenih lokacija", () => {
     expect(screen.queryByText("Dunav kod Zemuna")).toBeNull();
   });
 
-  it("strana iz adrese ide serveru, a promena strane trazi novu", async () => {
+  it("strana iz adrese ide serveru, a promena strane traži novu", async () => {
     api.get.mockResolvedValue({ data: { items: [first], total: 13, pages: 2 } });
     const user = userEvent.setup();
     renderAt("/omiljene?page=2");
@@ -85,12 +85,12 @@ describe("stranica omiljenih lokacija", () => {
     expect(lastListParams().page).toBe(2);
   });
 
-  it("greska pri ucitavanju nudi ponovni pokusaj", async () => {
-    api.get.mockRejectedValueOnce({ status: 500, message: "Greska servera." });
+  it("greška pri učitavanju nudi ponovni pokušaj", async () => {
+    api.get.mockRejectedValueOnce({ status: 500, message: "Greška servera." });
     const user = userEvent.setup();
     renderAt();
-    expect(await screen.findByText("Greska servera.")).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Pokusaj ponovo" }));
+    expect(await screen.findByText("Greška servera.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Pokušaj ponovo" }));
     expect(await screen.findByText("Dunav kod Zemuna")).toBeTruthy();
   });
 });
@@ -104,7 +104,7 @@ describe("uklanjanje dok traje, pa promena strane ili odlazak", () => {
   const listCalls = () => api.get.mock.calls.filter(([url]) => url === "/locations/favorites").length;
   const settle = (fn) => act(async () => { fn(); await new Promise((r) => setTimeout(r, 20)); });
 
-  it("osvezava stranu na kojoj je korisnik, a ne onu sa koje je kliknuo", async () => {
+  it("osvežava stranu na kojoj je korisnik, a ne onu sa koje je kliknuo", async () => {
     const pending = deferred();
     api.delete.mockReturnValue(pending.promise);
     api.get.mockImplementation(async (url, config) => {
@@ -116,7 +116,7 @@ describe("uklanjanje dok traje, pa promena strane ili odlazak", () => {
     const user = userEvent.setup();
     renderAt();
     await user.click(await screen.findByRole("button", { name: /Ukloni iz omiljenih/ }));
-    await user.click(screen.getByRole("button", { name: "Sledeca" }));
+    await user.click(screen.getByRole("button", { name: "Sledeća" }));
     expect(await screen.findByText("Savsko jezero")).toBeTruthy();
 
     await settle(() => pending.resolve({}));
@@ -126,7 +126,7 @@ describe("uklanjanje dok traje, pa promena strane ili odlazak", () => {
     expect(lastListParams().page).toBe(2);
   });
 
-  it("zakasneli odgovor posle odlaska sa stranice ne vraca korisnika na omiljene", async () => {
+  it("zakasneli odgovor posle odlaska sa stranice ne vraća korisnika na omiljene", async () => {
     const pending = deferred();
     api.delete.mockReturnValue(pending.promise);
     let removed = false;

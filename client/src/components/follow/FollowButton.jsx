@@ -40,7 +40,7 @@ export default function FollowButton({ locationId }) {
       const url = `/locations/${locationId}/follow`;
       const { data } = following ? await api.delete(url) : await api.post(url);
       setFollowing(data.following);
-      toast.success(data.following ? "Lokacija se sada prati." : "Lokacija se vise ne prati.");
+      toast.success(data.following ? "Lokacija se sada prati." : "Lokacija se više ne prati.");
     } catch (err) {
       if (err.status === 401) setNeedsLogin(true);
       else toast.error(err.message);
@@ -51,18 +51,18 @@ export default function FollowButton({ locationId }) {
 
   if (!isSignedIn || needsLogin) return (
     <Link className="button-link" to="/login" state={{ from: currentLocation }}>
-      Prijavi se za pracenje
+      Prijavi se za praćenje
     </Link>
   );
   if (error) return (
     <span role="alert">
       {error}{" "}
-      <button type="button" onClick={() => setAttempt((value) => value + 1)}>Pokusaj ponovo</button>
+      <button type="button" onClick={() => setAttempt((value) => value + 1)}>Pokušaj ponovo</button>
     </span>
   );
   return (
     <button type="button" disabled={following === null || busy} onClick={toggleFollow}>
-      {following === null ? "Ucitavanje..." : following ? "Otprati" : "Prati"}
+      {following === null ? "Učitavanje..." : following ? "Otprati" : "Prati"}
     </button>
   );
 }

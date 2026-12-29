@@ -8,6 +8,7 @@
       // Primeni sacuvanu temu pre prvog iscrtavanja, da tamna tema ne bljesne belo pri ucitavanju.
       try {
         if (localStorage.getItem("theme") === "dark") document.documentElement.dataset.theme = "dark";
+        if (localStorage.getItem("script") === "cyrillic") document.documentElement.dataset.script = "cyrillic";
       } catch {}
     </script>
   </head>

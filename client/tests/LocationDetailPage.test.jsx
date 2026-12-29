@@ -45,16 +45,16 @@ describe("stranica lokacije", () => {
     expect(await screen.findByRole("heading", { name: "Dunav kod Zemuna" })).toBeTruthy();
     expect(screen.getByText("Som")).toBeTruthy();
     expect(screen.queryByText("Izmeni")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Obrisi" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Obriši" })).toBeNull();
   });
 
-  it("autor brise lokaciju tek posle potvrde", async () => {
+  it("autor briše lokaciju tek posle potvrde", async () => {
     auth.user = { id: 3 };
     const user = userEvent.setup();
     renderPage();
-    await user.click(await screen.findByRole("button", { name: "Obrisi" }));
+    await user.click(await screen.findByRole("button", { name: "Obriši" }));
     expect(api.delete).not.toHaveBeenCalled();
-    await user.click(screen.getByRole("button", { name: "Obrisi lokaciju", hidden: true }));
+    await user.click(screen.getByRole("button", { name: "Obriši lokaciju", hidden: true }));
     expect(api.delete).toHaveBeenCalledWith("/locations/7");
     expect(await screen.findByText("lista")).toBeTruthy();
   });
@@ -64,13 +64,13 @@ describe("stranica lokacije", () => {
     api.put.mockResolvedValue({ data: { average_rating: 4, rating_count: 1, my_rating: 4 } });
     const user = userEvent.setup();
     renderPage();
-    expect(await screen.findByText("Jos nema ocena")).toBeTruthy();
+    expect(await screen.findByText("Još nema ocena")).toBeTruthy();
     await user.click(await screen.findByRole("button", { name: "Oceni 4 od 5" }));
-    expect(await screen.findByLabelText("Prosecna ocena 4,0 od 5, 1 ocena")).toBeTruthy();
-    expect(screen.queryByText("Jos nema ocena")).toBeNull();
+    expect(await screen.findByLabelText("Prosečna ocena 4,0 od 5, 1 ocena")).toBeTruthy();
+    expect(screen.queryByText("Još nema ocena")).toBeNull();
   });
 
-  it("odlazak na drugu lokaciju dok se ocena cuva ne ruzi stranicu i ne meni prosek nove lokacije", async () => {
+  it("odlazak na drugu lokaciju dok se ocena čuva ne ruzi stranicu i ne meni prosek nove lokacije", async () => {
     auth.user = { id: 99 };
     const other = { ...location, id: 8, name: "Savsko jezero" };
     api.get.mockImplementation((url) => {
@@ -99,10 +99,10 @@ describe("stranica lokacije", () => {
 
     await act(async () => { finishPut({ data: { average_rating: 4, rating_count: 1, my_rating: 4 } }); });
     expect(screen.getByRole("heading", { name: "Savsko jezero" })).toBeTruthy(); // stranica je cela
-    expect(screen.getByText("Jos nema ocena")).toBeTruthy(); // prosek stare lokacije nije prebacen na novu
+    expect(screen.getByText("Još nema ocena")).toBeTruthy(); // prosek stare lokacije nije prebacen na novu
   });
 
-  it("za nepostojecu lokaciju javlja gresku", async () => {
+  it("za nepostojecu lokaciju javlja grešku", async () => {
     api.get.mockRejectedValue({ status: 404, message: "x" });
     renderPage();
     expect(await screen.findByText("Lokacija ne postoji.")).toBeTruthy();
@@ -118,7 +118,7 @@ describe("omiljene na stranici lokacije", () => {
       return Promise.resolve({ data: { location: { ...location, favorites_count: 1 } } });
     });
 
-  it("neprijavljen vidi broj, a stanje omiljene se ne trazi", async () => {
+  it("neprijavljen vidi broj, a stanje omiljene se ne traži", async () => {
     withFavorite({ is_favorite: false, favorites_count: 1 });
     renderPage();
     expect(await screen.findByRole("heading", { name: "Dunav kod Zemuna" })).toBeTruthy();
@@ -127,7 +127,7 @@ describe("omiljene na stranici lokacije", () => {
     expect(api.get.mock.calls.some(([url]) => url.endsWith("/favorite"))).toBe(false);
   });
 
-  it("prijavljen vidi svoje stanje i svez broj, a klik uklanja lokaciju iz omiljenih", async () => {
+  it("prijavljen vidi svoje stanje i svež broj, a klik uklanja lokaciju iz omiljenih", async () => {
     auth.user = { id: 99 };
     withFavorite({ is_favorite: true, favorites_count: 5 });
     api.delete.mockResolvedValue({});
@@ -153,7 +153,7 @@ describe("omiljene na stranici lokacije", () => {
     expect(await screen.findByRole("button", { name: "Ukloni iz omiljenih (omiljena kod 2 korisnika)" })).toBeTruthy();
   });
 
-  it("autor moze da doda i sopstvenu lokaciju", async () => {
+  it("autor može da doda i sopstvenu lokaciju", async () => {
     auth.user = { id: 3 };
     withFavorite({ is_favorite: false, favorites_count: 1 });
     renderPage();
@@ -161,7 +161,7 @@ describe("omiljene na stranici lokacije", () => {
     expect(heart.disabled).toBe(false);
   });
 
-  it("srce je onemoguceno dok stanje ne stigne, a ako ne stigne ostatak stranice radi", async () => {
+  it("srce je onemogućeno dok stanje ne stigne, a ako ne stigne ostatak stranice radi", async () => {
     auth.user = { id: 99 };
     api.get.mockImplementation((url) => {
       if (url.endsWith("/rating")) return Promise.resolve({ data: { average_rating: null, rating_count: 0, my_rating: null } });
@@ -175,7 +175,7 @@ describe("omiljene na stranici lokacije", () => {
     expect(screen.getByRole("heading", { name: "Dunav kod Zemuna" })).toBeTruthy();
   });
 
-  it("odlazak na drugu lokaciju dok se omiljena cuva ne dira novu lokaciju", async () => {
+  it("odlazak na drugu lokaciju dok se omiljena čuva ne dira novu lokaciju", async () => {
     auth.user = { id: 99 };
     const other = { ...location, id: 8, name: "Savsko jezero", favorites_count: 0 };
     api.get.mockImplementation((url) => {
@@ -209,11 +209,11 @@ describe("omiljene na stranici lokacije", () => {
   });
 });
 
-describe("ponovni pokusaj za omiljene", () => {
+describe("ponovni pokušaj za omiljene", () => {
   const rating = { data: { average_rating: null, rating_count: 0, my_rating: null } };
   const liked = { data: { is_favorite: true, favorites_count: 3 } };
 
-  it("kad padne samo provera omiljene, nudi ponovni pokusaj i srce se omoguci", async () => {
+  it("kad padne samo provera omiljene, nudi ponovni pokušaj i srce se omogući", async () => {
     auth.user = { id: 99 };
     let favoriteCalls = 0;
     api.get.mockImplementation((url) => {
@@ -230,12 +230,12 @@ describe("ponovni pokusaj za omiljene", () => {
     const hint = await screen.findByText(/Omiljene trenutno nisu dostupne/);
     expect(screen.getByRole("button", { name: /omiljen/i }).disabled).toBe(true);
 
-    await user.click(within(hint).getByRole("button", { name: "Pokusaj ponovo" }));
+    await user.click(within(hint).getByRole("button", { name: "Pokušaj ponovo" }));
     expect(await screen.findByRole("button", { name: "Ukloni iz omiljenih (omiljena kod 3 korisnika)" })).toBeTruthy();
     expect(screen.queryByText(/Omiljene trenutno nisu dostupne/)).toBeNull();
   });
 
-  it("Pokusaj ponovo posle greske ucitavanja lokacije ucitava i stanje omiljene", async () => {
+  it("Pokušaj ponovo posle greške učitavanja lokacije učitava i stanje omiljene", async () => {
     auth.user = { id: 99 };
     let locationCalls = 0;
     let favoriteCalls = 0;
@@ -257,7 +257,7 @@ describe("ponovni pokusaj za omiljene", () => {
     const user = userEvent.setup();
     renderPage();
     expect(await screen.findByText("Mreza nije dostupna.")).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Pokusaj ponovo" }));
+    await user.click(screen.getByRole("button", { name: "Pokušaj ponovo" }));
     expect(await screen.findByRole("button", { name: "Ukloni iz omiljenih (omiljena kod 3 korisnika)" })).toBeTruthy();
   });
 });

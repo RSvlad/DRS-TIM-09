@@ -14,7 +14,7 @@ export function speciesNames(species) {
   return species.map((s) => s.name.charAt(0).toUpperCase() + s.name.slice(1)).join(", ");
 }
 
-/** Adresa tacke na OpenStreetMap-u (samo veza, bez ugradjene mape i bez biblioteka). */
+/** Adresa tačke na OpenStreetMap-u (samo veza, bez ugradjene mape i bez biblioteka). */
 export function mapUrl(latitude, longitude) {
   return `https://www.openstreetmap.org/?mlat=${latitude}&mlon=${longitude}#map=14/${latitude}/${longitude}`;
 }
@@ -29,12 +29,12 @@ export function formatHours(hours) {
 
 export const RATING_VALUES = [1, 2, 3, 4, 5];
 
-/** Prosek sa zarezom: 4.7 -> "4,7". API ga vec zaokruzuje na 1 decimalu, pa se ovde samo formatira (bez drugog zaokruzivanja). */
+/** Prosek sa zarezom: 4.7 -> "4,7". API ga već zaokruzuje na 1 decimalu, pa se ovde samo formatira (bez drugog zaokruzivanja). */
 export function formatRating(average) {
   return average.toFixed(1).replace(".", ",");
 }
 
-/** Broj ocena sa ispravnim oblikom reci: 1 ocena, 2 ocene, 5 ocena, 21 ocena, 22 ocene, 12 ocena. */
+/** Broj ocena sa ispravnim oblikom reći: 1 ocena, 2 ocene, 5 ocena, 21 ocena, 22 ocene, 12 ocena. */
 export function ratingCountLabel(count) {
   const last = count % 10;
   const lastTwo = count % 100;
@@ -52,12 +52,12 @@ export function formatDay(day) {
   return day ? new Date(`${day}T00:00:00Z`).toLocaleDateString("sr-Latn-RS", { timeZone: "UTC" }) : "";
 }
 
-/** Tezina sa zarezom: 7.25 -> "7,25 kg". */
+/** Težina sa zarezom: 7.25 -> "7,25 kg". */
 export function formatWeight(kg) {
   return `${String(kg).replace(".", ",")} kg`;
 }
 
-/** Duzina sa zarezom: 72.5 -> "72,5 cm". */
+/** Dužina sa zarezom: 72.5 -> "72,5 cm". */
 export function formatLength(cm) {
   return `${String(cm).replace(".", ",")} cm`;
 }

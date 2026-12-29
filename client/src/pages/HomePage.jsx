@@ -10,11 +10,11 @@ import { assetUrl } from "../services/config";
 const POPULAR_LIMIT = 6;
 const AUTHORS_LIMIT = 5;
 const POPULAR_ORDERS = [
-  { value: "rating", label: "Najbolje ocenjene", empty: "Jos nema ocenjenih lokacija." },
-  { value: "favorites", label: "Najcesce omiljene", empty: "Jos nijedna lokacija nije dodata u omiljene." },
+  { value: "rating", label: "Najbolje ocenjene", empty: "Još nema ocenjenih lokacija." },
+  { value: "favorites", label: "Najčešće omiljene", empty: "Još nijedna lokacija nije dodata u omiljene." },
 ];
 
-/** Lista sa javne top rute (#24); `items` je null dok se ucitava, i posle promene parametara. */
+/** Lista sa javne top rute (#24); `items` je null dok se učitava, i posle promene parametara. */
 function useTopList(url, params) {
   const key = `${url}?${new URLSearchParams(params)}`;
   const [result, setResult] = useState({ key: null, items: null, error: null });
@@ -47,7 +47,7 @@ function LoadError({ message, onRetry }) {
   return (
     <div>
       <p className="form-error" role="alert">{message}</p>
-      <button type="button" onClick={onRetry}>Pokusaj ponovo</button>
+      <button type="button" onClick={onRetry}>Pokušaj ponovo</button>
     </div>
   );
 }
@@ -59,7 +59,7 @@ function PopularLocations() {
   const { items, error, retry, setItems } = useTopList("/locations/popular", { by, limit: POPULAR_LIMIT });
   const order = POPULAR_ORDERS.find((o) => o.value === by);
 
-  // Posle dodavanja ili uklanjanja omiljene srce i broj na kartici se menjaju bez ponovnog ucitavanja liste.
+  // Posle dodavanja ili uklanjanja omiljene srce i broj na kartici se menjaju bez ponovnog učitavanja liste.
   const handleFavoriteChange = (locationId, body) => {
     setFavorite(locationId, body.is_favorite);
     setItems((list) => list.map((item) =>
@@ -89,12 +89,12 @@ function PopularLocations() {
       {user && favoritesError && (
         <p className="field-hint" role="status">
           Omiljene lokacije trenutno nisu dostupne: {favoritesError}{" "}
-          <button type="button" className="button-secondary button-small" onClick={retryFavorites}>Pokusaj ponovo</button>
+          <button type="button" className="button-secondary button-small" onClick={retryFavorites}>Pokušaj ponovo</button>
         </p>
       )}
 
       {error && <LoadError message={error} onRetry={retry} />}
-      {!error && !items && <p>Ucitavanje lokacija...</p>}
+      {!error && !items && <p>Učitavanje lokacija...</p>}
       {items && items.length === 0 && <p>{order.empty}</p>}
       {items && items.length > 0 && (
         <div className="location-grid">
@@ -118,8 +118,8 @@ function TopAuthors() {
     <section aria-labelledby="authors-title">
       <h2 id="authors-title">Top autori</h2>
       {error && <LoadError message={error} onRetry={retry} />}
-      {!error && !items && <p>Ucitavanje autora...</p>}
-      {items && items.length === 0 && <p>Jos nema ocenjenih autora.</p>}
+      {!error && !items && <p>Učitavanje autora...</p>}
+      {items && items.length === 0 && <p>Još nema ocenjenih autora.</p>}
       {items && items.length > 0 && (
         <ol className="card top-authors">
           {items.map((author) => (

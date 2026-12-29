@@ -23,7 +23,7 @@ beforeEach(() => {
   api.get.mockReset().mockImplementation(respond);
 });
 
-describe("pocetna stranica", () => {
+describe("početna stranica", () => {
   it("prikazuje popularne lokacije i top autore", async () => {
     renderPage();
     expect(await screen.findByRole("link", { name: "Dunav kod Zemuna" })).toBeTruthy();
@@ -35,28 +35,28 @@ describe("pocetna stranica", () => {
   it("menja poredak popularnih lokacija", async () => {
     const user = userEvent.setup();
     renderPage();
-    await user.click(screen.getByRole("button", { name: "Najcesce omiljene" }));
+    await user.click(screen.getByRole("button", { name: "Najčešće omiljene" }));
     expect(api.get).toHaveBeenCalledWith("/locations/popular?by=favorites&limit=6");
   });
 
   it("prazne liste imaju poruku", async () => {
     api.get.mockResolvedValue({ data: { items: [] } });
     renderPage();
-    expect(await screen.findByText("Jos nema ocenjenih lokacija.")).toBeTruthy();
-    expect(await screen.findByText("Jos nema ocenjenih autora.")).toBeTruthy();
+    expect(await screen.findByText("Još nema ocenjenih lokacija.")).toBeTruthy();
+    expect(await screen.findByText("Još nema ocenjenih autora.")).toBeTruthy();
   });
 
-  it("greska jedne liste ne sklanja drugu i nudi ponovni pokusaj", async () => {
+  it("greška jedne liste ne sklanja drugu i nudi ponovni pokušaj", async () => {
     api.get.mockImplementation(async (url) => {
-      if (url.startsWith("/authors")) throw { status: 500, message: "Greska servera." };
+      if (url.startsWith("/authors")) throw { status: 500, message: "Greška servera." };
       return respond(url);
     });
     const user = userEvent.setup();
     renderPage();
-    expect(await screen.findByText("Greska servera.")).toBeTruthy();
+    expect(await screen.findByText("Greška servera.")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Dunav kod Zemuna" })).toBeTruthy();
     api.get.mockImplementation(respond);
-    await user.click(screen.getByRole("button", { name: "Pokusaj ponovo" }));
+    await user.click(screen.getByRole("button", { name: "Pokušaj ponovo" }));
     expect(await screen.findByText("Lokacija: 1", { exact: false })).toBeTruthy();
   });
 });

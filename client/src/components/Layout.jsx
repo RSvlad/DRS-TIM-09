@@ -1,12 +1,15 @@
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import { useTheme } from "../hooks/useTheme";
+import { useScript } from "../hooks/useScript";
 import CatchNotifications from "./CatchNotifications";
+import ScriptTranslator from "./ScriptTranslator";
 import { ROLES, assetUrl } from "../services/config";
 
 export default function Layout() {
   const { user, role, isAuthenticated, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
+  const { script, toggleScript } = useScript();
   const navigate = useNavigate();
 
   const handleLogout = async () => {
@@ -17,10 +20,11 @@ export default function Layout() {
   return (
     <>
       {isAuthenticated && <CatchNotifications />}
+      <ScriptTranslator script={script} />
       <header className="header">
         <Link to="/" className="brand">Ribolov</Link>
         <nav className="nav" aria-label="Glavna navigacija">
-          <NavLink to="/" end>Pocetna</NavLink>
+          <NavLink to="/" end>Početna</NavLink>
           <NavLink to="/locations">Lokacije</NavLink>
           {(role === ROLES.RIBOLOVAC || role === ROLES.AUTOR) && <NavLink to="/ulovi">Moji ulovi</NavLink>}
           {isAuthenticated && <NavLink to="/omiljene">Omiljene</NavLink>}
@@ -35,7 +39,15 @@ export default function Layout() {
             className="theme-toggle"
             onClick={toggleTheme}
           >
-            {theme === "dark" ? "Svetli rezim" : "Tamni rezim"}
+            {theme === "dark" ? "Svetli režim" : "Tamni režim"}
+          </button>
+          <button
+            type="button"
+            className="theme-toggle"
+            onClick={toggleScript}
+            aria-pressed={script === "cyrillic"}
+          >
+            {script === "cyrillic" ? "Latinica" : "Ćirilica"}
           </button>
           {isAuthenticated ? (
             <>

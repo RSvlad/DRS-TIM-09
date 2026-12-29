@@ -26,8 +26,8 @@ function CommentItem({ comment }) {
 }
 
 /**
- * Komentari lokacije (#23): lista, najnoviji prvo, po 10, sa dugmetom "Prikazi jos".
- * Komponenta sama dohvata podatke i sama prikazuje ucitavanje i gresku.
+ * Komentari lokacije (#23): lista, najnoviji prvo, po 10, sa dugmetom "Prikaži još".
+ * Komponenta sama dohvata podatke i sama prikazuje učitavanje i grešku.
  */
 export default function LocationComments({ locationId }) {
   const [items, setItems] = useState([]);
@@ -47,7 +47,7 @@ export default function LocationComments({ locationId }) {
         params: { page: nextPage, per_page: PER_PAGE },
       });
       if (current !== requestId.current) return;
-      // Dok se lista cita, neko moze da doda komentar pa se strane pomere: duplikati se izbacuju.
+      // Dok se lista čita, neko može da doda komentar pa se strane pomere: duplikati se izbacuju.
       setItems((old) => {
         const known = new Set(old.map((c) => c.id));
         return [...old, ...data.items.filter((c) => !known.has(c.id))];
@@ -70,7 +70,7 @@ export default function LocationComments({ locationId }) {
     loadPage(1);
   }, [loadPage]);
 
-  // Novi komentar ide na vrh liste. Odgovor za lokaciju koju je korisnik u medjuvremenu napustio se ne dodaje.
+  // Novi komentar ide na vrh liste. Odgovor za lokaciju koju je korisnik u međuvremenu napustio se ne dodaje.
   const handleCreated = (comment) => {
     if (comment.location_id !== locationId) return;
     setItems((old) => (old.some((c) => c.id === comment.id) ? old : [comment, ...old]));
@@ -86,19 +86,19 @@ export default function LocationComments({ locationId }) {
           {items.map((comment) => <CommentItem key={comment.id} comment={comment} />)}
         </ul>
       )}
-      {!loading && !error && items.length === 0 && <p className="field-hint">Jos nema komentara.</p>}
-      {loading && <p className="field-hint">Ucitavanje komentara...</p>}
+      {!loading && !error && items.length === 0 && <p className="field-hint">Još nema komentara.</p>}
+      {loading && <p className="field-hint">Učitavanje komentara...</p>}
       {error && (
         <p className="form-error" role="alert">
           {error}{" "}
           <button type="button" className="button-secondary button-small" onClick={() => loadPage(page + 1)}>
-            Pokusaj ponovo
+            Pokušaj ponovo
           </button>
         </p>
       )}
       {!loading && !error && page < pages && (
         <button type="button" className="button-secondary" onClick={() => loadPage(page + 1)}>
-          Prikazi jos komentara
+          Prikaži još komentara
         </button>
       )}
     </section>
